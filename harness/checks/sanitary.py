@@ -87,7 +87,7 @@ MAX_BRANCH_IN = 8.0       # search depth along a branch axis for the tee / instr
 RULES = ("SAN-DL-002", "INST-POS-001", "INST-LEAK-001", "INST-SR-001")
 PASS, FAIL, NC, NA, KNOWN = "PASS", "FAIL", "NOT CHECKED", "N/A", "KNOWN"
 
-# Known findings, tracked and not failed (as interference.py ACCEPTED and pipe_supports.py ACCEPT_*). Bob, chat,
+# Known findings, tracked and not failed (as the accepted findings interference.py and pipe_supports.py read from the project). Bob, chat,
 # 2026-10-05, verbatim: "2." (list the known findings as tracked; do not fail CI on them). His direction on the same
 # message: manufacturer best practices are to be built into the component STEP files (each instrument STEP carries
 # its required spool length with ferrules), so this check REPORTS and must not block design progress.

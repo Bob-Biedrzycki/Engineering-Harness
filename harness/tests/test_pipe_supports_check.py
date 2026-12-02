@@ -1,10 +1,11 @@
-"""Unit tests for harness/checks/pipe_supports.py (STR-PS-002 network; scope and weights, CPME practice).
+"""Unit tests for harness/checks/pipe_supports.py (STR-PS-002, the three tests; scope and weights).
 
 Synthetic line built with the skidlib LineWalker (the records the skid model uses): TIE (x 0) > 30 in tube >
-in-line instrument FT-T as one 20 in span (x 30..50) > 30 in tube > end. FT-T is made a placed instrument spool
-part with a straight-run tube L-T-SP02.pc02 at x 33..47 (as build_inst_spools records it). The network cases need the
-project's skidlib and are skipped while the project has no model source; the rule reader (both layouts, service
-class scope), the recorded-weight reader and the not-checked exit always run. Stdlib unittest only:
+in-line instrument FT-T as one 20 in span (x 30..50) > a tube (30 in unless the case says) > end. FT-T is made a
+placed instrument spool part with a straight-run tube L-T-SP02.pc02 at x 33..47 (as build_inst_spools records it).
+The network and three-test cases need the project's skidlib and are skipped while the project has no model source;
+the rule reader (both layouts, service class scope, approximate weights), the weight reader and the not-checked exit
+always run. Stdlib unittest only:
 
     .\\harness\\tools\\venv\\Scripts\\python.exe -m unittest discover -s harness\\tests -v
 """
@@ -36,6 +37,9 @@ needs_skidlib = unittest.skipUnless(SKIDLIB, "no skidlib (no project or no model
 
 RULES = {"min_slope_in_per_ft": 0.125, "walls": {2.0: 0.065}, "tube_spec": "ASTM A270 S2", "grade": "316L"}
 W_FT = 10.0   # a recorded weight for the synthetic FT-T (test value, not a design value)
+# STR-PS-002 values for the synthetic line (test values in the rule's own keys)
+R = {"max_span_in": 84, "max_held_one_side_in": 42, "max_from_pump_in": 24, "max_load_per_hanger_lb": 50,
+     "min_clear_of_joint_in": 1.0, "by_od": {}}
 
 
 def hanger(m, n, x, role):
@@ -47,13 +51,13 @@ def hanger(m, n, x, role):
                     step={"plane_origin": (x, 0.0, 0.0)}))
 
 
-def build(hanger_on_spool=True):
+def build(hanger_on_spool=True, tail=30.0):
     m = Model(RULES)
     w = m.walker("L-T", 2.0)
     w.start((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), "TIE-T")
     w.fwd(30.0)
     it = w.comp("FT-T", "plain", 20.0)
-    w.fwd(30.0)
+    w.fwd(tail)
     w.end("TIE-END")
     it.kind = "instrument"
     sp = Spool("L-T-SP02", "L-T", 2.0, 0.065, "test")
@@ -70,11 +74,17 @@ def comp_eids(comps, key):
     return next(e for k, e in comps if k == key)
 
 
+def evaluation(m, clamped=(True, True)):
+    net, comps, point_loads, tube_hangers = PS.build_net(m, {"L-T"})
+    return PS.Evaluation(net, comps, point_loads, tube_hangers, R, {"L-T": 2.0}, {"FT-T": clamped})
+
+
 class WeightsBase(unittest.TestCase):
     def setUp(self):
-        p = mock.patch.object(PS, "WEIGHTS", {"FT-T": (W_FT, "test record")})
-        p.start()
-        self.addCleanup(p.stop)
+        for name, val in (("WEIGHTS", {"FT-T": (W_FT, "test record")}), ("APPROX", {"tag": {}, "prefix": {}})):
+            p = mock.patch.object(PS, name, val)
+            p.start()
+            self.addCleanup(p.stop)
 
 
 @needs_skidlib
@@ -88,7 +98,7 @@ class InstrumentSpoolHanger(WeightsBase):
         self.assertEqual(len(eids), 2)                                       # split at the hanger
         self.assertAlmostEqual(sum(net.edges[e]["len"] for e in eids), 20.0, places=6)
         self.assertAlmostEqual(sum(net.edges[e]["w"] for e in eids), W_FT, places=6)   # weight kept whole
-        (s_, L, hk), = tube_hangers["L-T-SP02.pc02"]                         # clearance checked on the spool tube
+        (s_, L, hk), = tube_hangers["L-T-SP02.pc02"]                         # its place on the spool tube is kept
         self.assertEqual(hk, "PS-001-HGR")
         self.assertAlmostEqual(s_, 7.0, places=6)
         self.assertAlmostEqual(L, 14.0, places=6)
@@ -104,42 +114,113 @@ class InstrumentSpoolHanger(WeightsBase):
         self.assertNotIn("L-T-SP02.pc02", tube_hangers)
         self.assertFalse([k for k, v in net.kind.items() if v == "support"])
 
-    def test_hanger_on_pipe_tube_unchanged(self):
+    def test_hanger_on_pipe_tube(self):
         m = build(hanger_on_spool=False)
         hanger(m, 2, 15.0, "L-T pipe support")
         net, comps, _, tube_hangers = PS.build_net(m, {"L-T"})
         self.assertEqual(len(comp_eids(comps, "FT-T")), 1)
         self.assertEqual([h for _, _, h in sum(tube_hangers.values(), [])], ["PS-002-HGR"])
 
-    def test_no_recorded_weight_is_not_checked_and_carries_nothing(self):
+    def test_no_weight_is_not_checked_and_carries_nothing(self):
         with mock.patch.object(PS, "WEIGHTS", {}):
             net, comps, _, _ = PS.build_net(build(), {"L-T"})
         self.assertEqual(net.no_weight, ["FT-T"])
+        self.assertEqual(net.approx, {})
         self.assertEqual(sum(net.edges[e]["w"] for e in comp_eids(comps, "FT-T")), 0.0)
+
+    def test_approximate_weight_is_used_and_listed(self):
+        with mock.patch.object(PS, "WEIGHTS", {}), mock.patch.object(PS, "APPROX", {"tag": {}, "prefix": {"FT": 6.0}}):
+            net, comps, _, _ = PS.build_net(build(), {"L-T"})
+        self.assertEqual(net.no_weight, [])
+        self.assertEqual(net.approx, {"FT-T": 6.0})
+        self.assertAlmostEqual(sum(net.edges[e]["w"] for e in comp_eids(comps, "FT-T")), 6.0, places=6)
 
 
 @needs_skidlib
-class ClearanceAccept(unittest.TestCase):
-    """ACCEPT_CLEARANCE follows the support's role, not its PS number (renumbering)."""
+class ThreeTests(WeightsBase):
+    """STR-PS-002: span, held from one side, load; and which hangers no test needs."""
 
-    def test_by_role_not_number(self):
-        m = Model(RULES)
-        hanger(m, 14, 0.0, "L-T tail support (TIE-T end)")
-        hanger(m, 13, 5.0, "L-T FT-T upstream straight-run support")
-        with mock.patch.object(PS, "ACCEPT_CLEARANCE", {"L-T tail support (TIE-T end)": "test record (Bob, chat, test)"}):
-            self.assertIn("test record", PS.clearance_accept(m, "PS-014-HGR"))
-            self.assertIsNone(PS.clearance_accept(m, "PS-013-HGR"))
-            self.assertIsNone(PS.clearance_accept(m, "PS-099-HGR"))       # unknown hanger
+    def test_two_hangers_meet_every_test(self):
+        m = build(hanger_on_spool=False)
+        hanger(m, 1, 15.0, "L-T support")
+        hanger(m, 2, 65.0, "L-T support")
+        self.assertEqual(evaluation(m).run(), {})
+
+    def test_free_end_too_far_from_a_support(self):
+        m = build(hanger_on_spool=False)
+        hanger(m, 1, 15.0, "L-T support")                 # the far end (x 80) is 65 in from it, through FT-T
+        found = evaluation(m).run()
+        (key, (val, _)), = found.items()
+        self.assertTrue(key.startswith("end open end of L-T-"), key)
+        self.assertAlmostEqual(val, 65.0, places=1)
+
+    def test_part_out_leaves_pipe_held_too_far_away(self):
+        m = build(hanger_on_spool=False, tail=60.0)       # FT-T out face x 50, end x 110
+        hanger(m, 1, 15.0, "L-T support")
+        hanger(m, 2, 105.0, "L-T support")                # 55 in from the out face, 90 in from the first hanger
+        found = evaluation(m).run()
+        self.assertIn("held FT-T out", found)
+        self.assertAlmostEqual(found["held FT-T out"][0], 55.0, places=1)
+        span = [k for k in found if k.startswith("span ")]
+        self.assertEqual(len(span), 1)
+        self.assertNotIn("PS-", span[0])                  # the id names the pieces, never a PS number
+        self.assertAlmostEqual(found[span[0]][0], 90.0, places=1)
+        self.assertNotIn("held FT-T in", found)           # 15 in from the first hanger
+
+    def test_a_welded_in_part_is_not_taken_out(self):
+        m = build(hanger_on_spool=False, tail=60.0)
+        hanger(m, 1, 15.0, "L-T support")
+        hanger(m, 2, 105.0, "L-T support")
+        found = evaluation(m, clamped=(True, False)).run()
+        self.assertFalse([k for k in found if k.startswith("held ")])
+
+    def test_side_with_no_support_that_runs_to_a_tie_in_is_not_a_finding(self):
+        m = build(hanger_on_spool=False)
+        hanger(m, 1, 25.0, "L-T support")                 # nothing past FT-T but the tie-in, 30 in on
+        found = evaluation(m).run()
+        self.assertFalse([k for k in found if k.startswith("held ")])
+
+    def test_load_over_the_limit(self):
+        m = build(hanger_on_spool=False)
+        hanger(m, 1, 15.0, "L-T support")
+        hanger(m, 2, 65.0, "L-T support")
+        with mock.patch.object(PS, "WEIGHTS", {"FT-T": (200.0, "test record")}):
+            found = evaluation(m).run()
+        self.assertEqual(len([k for k in found if k.startswith("load hanger on ")]), 2)
+
+    def test_hanger_too_near_its_tube_end(self):
+        m = build(hanger_on_spool=False)
+        hanger(m, 1, 15.0, "L-T support")
+        hanger(m, 2, 65.0, "L-T support")
+        hanger(m, 3, 29.5, "L-T support")                 # 0.5 in from the end of the first tube (x 30)
+        found = evaluation(m).run()
+        self.assertEqual(len([k for k in found if k.startswith("clear hanger on ")]), 1)
+
+    def test_hanger_no_test_needs(self):
+        m = build()                                       # PS-001 on the spool tube at x 40
+        hanger(m, 2, 15.0, "L-T support")
+        hanger(m, 3, 65.0, "L-T support")
+        ev = evaluation(m)
+        base = ev.run()
+        self.assertEqual(base, {})
+        needed = ev.needed_for(base)
+        self.assertEqual(needed["PS-001-HGR"], [])        # 15 and 65 meet every test without it
+        self.assertEqual(ev.run(), {})                    # the network is as it was
 
 
-class AcceptLists(unittest.TestCase):
-    def test_every_entry_cites_bob_and_none_is_keyed_by_ps_number(self):
+class AcceptedIds(unittest.TestCase):
+    def test_every_record_is_keyed_by_a_finding_id_and_cites_bob(self):
         """The project's records (accepted-findings.yaml, harness/tests/test_accepted_findings.py); none in a job
         whose project has accepted nothing."""
-        for d in (PS.ACCEPT_NAMED, PS.ACCEPT_ELBOW, PS.ACCEPT_PUMP, PS.ACCEPT_CLEARANCE):
-            for k, why in d.items():
-                self.assertFalse(k.startswith("PS-"), k)
-                self.assertIn("Bob, chat", why)
+        for k, why in PS.ACCEPTED.items():
+            self.assertIn(k.split(" ")[0], accepted_kinds())
+            self.assertNotRegex(k, r"PS-\d")
+            self.assertIn("Bob, chat", why)
+
+
+def accepted_kinds():
+    import accepted_findings
+    return accepted_findings.PS_KINDS
 
 
 HARNESS_STR = """pipe_supports:
@@ -147,7 +228,9 @@ HARNESS_STR = """pipe_supports:
     sizing_load_case: {side_load_lb: 5.0, E_psi: 28000000.0, sway_limit_in: 0.1}
   - id: STR-PS-002
     max_span_in: 84
-    values_by_od_in: {"3.0": {max_span_in: 96}}
+    max_held_one_side_in: 42
+    approximate_weight_lb: {by_tag_prefix: {XV: 10, HV: 4}}
+    values_by_od_in: {"3.0": {max_span_in: 96, max_held_one_side_in: 48}}
 """
 LINES = "line_no,service_class\nW-901,hygienic\nW-902,utility-water\nS-901,steam\nC-901,\n"
 
@@ -184,6 +267,8 @@ class Scope(unittest.TestCase):
         self.assertIn("applies_to unknown", notes[0])
         self.assertEqual(sizing["E_psi"], 28000000.0)
         self.assertEqual(r["by_od"][3.0]["max_span_in"], 96)
+        self.assertEqual(PS.limits_for(r, 3.0)["max_held_one_side_in"], 48)
+        self.assertEqual(PS.limits_for(r, 2.0)["max_held_one_side_in"], 42)
 
     def test_hygienic_only_and_steam_never(self):
         _, lines, notes, _ = self.rules("STR-PS-002: {applies_to: [hygienic, steam]}\n")
@@ -196,13 +281,21 @@ class Scope(unittest.TestCase):
         self.assertEqual(lines, {"W-901", "W-902"})
 
     def test_section_layout_project_file(self):
-        _, lines, notes, _ = self.rules("pipe_supports:\n  applies_to_lines: [W-901]\n")
+        r, lines, notes, _ = self.rules("pipe_supports:\n  applies_to_lines: [W-901]\n"
+                                        "  approximate_weight_lb: {by_tag: {STR-901: 25}}\n")
         self.assertEqual(lines, {"W-901"})
         self.assertEqual(notes, [])
+        self.assertEqual(r["approx"], {"tag": {"STR-901": 25.0}, "prefix": {"XV": 10.0, "HV": 4.0}})
+
+    def test_approximate_weights_lower_level_wins(self):
+        job = "STR-PS-002: {applies_to: [hygienic], approximate_weight_lb: {by_tag_prefix: {XV: 12}}}\n"
+        r, _, _, _ = self.rules("STR-PS-002: {applies_to: [hygienic], approximate_weight_lb: {by_tag: {XV-901: 7}}}\n", job)
+        self.assertEqual(r["approx"]["prefix"], {"XV": 12.0, "HV": 4.0})
+        self.assertEqual(r["approx"]["tag"], {"XV-901": 7.0})
 
 
 class Weights(unittest.TestCase):
-    def test_recorded_only(self):
+    def test_recorded_first(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "equipment-list.csv").write_text(
                 "tag,operating_weight_lb,empty_weight_lb\nHX-901,410,300\nP-901,unknown,95\nTK-901,unknown,unknown\n",
@@ -227,8 +320,15 @@ class Weights(unittest.TestCase):
         self.assertNotIn("COMP-0003", w)                                    # superseded weight not used, current blank
         self.assertNotIn("TK-901", w)
         self.assertNotIn("PT-901", w)
-        with mock.patch.object(PS, "WEIGHTS", w):
+        approx = {"tag": {"STR-901": 25.0}, "prefix": {"XV": 10.0, "HV": 4.0}}
+        with mock.patch.object(PS, "WEIGHTS", w), mock.patch.object(PS, "APPROX", approx):
             self.assertEqual(PS.comp_weight("PT-901"), (None, "not checked (no weight)"))
+            self.assertEqual(PS.comp_weight("XV-901")[0], 4.0)              # the record, not the approximate 10
+            lb, why = PS.comp_weight("XV-902")
+            self.assertEqual(lb, 10.0)
+            self.assertTrue(why.startswith(PS.APPROX_NOTE))
+            self.assertEqual(PS.comp_weight("STR-901")[0], 25.0)
+            self.assertEqual(PS.comp_weight("HV-901")[0], 4.0)
 
 
 class ThisProject(unittest.TestCase):
@@ -240,6 +340,18 @@ class ThisProject(unittest.TestCase):
         with contextlib.redirect_stdout(out), mock.patch.object(sys, "argv", ["pipe_supports.py"]):
             self.assertEqual(PS.main(), 0)
         self.assertTrue(out.getvalue().startswith("pipe_supports: PASS - not checked"))
+
+    def test_the_harness_rule_carries_every_key_the_check_reads(self):
+        r, _, _, _ = PS.rules()
+        for od in (2.0, 3.0):
+            lim = PS.limits_for(r, od)
+            for k in ("max_span_in", "max_held_one_side_in", "max_from_pump_in", "max_load_per_hanger_lb",
+                      "min_clear_of_joint_in"):
+                self.assertGreater(float(lim[k]), 0, (od, k))
+        for gone in ("max_from_component_in", "max_from_elbow_in", "vertical_guide_over_in"):
+            self.assertNotIn(gone, r)                    # withdrawn at harness structural.yaml Rev 12
+            for v in r["by_od"].values():
+                self.assertNotIn(gone, v)
 
 
 if __name__ == "__main__":

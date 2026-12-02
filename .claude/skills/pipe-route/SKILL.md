@@ -78,8 +78,19 @@ Company-wide practice, carried to every project; each applies only to the classe
 - **Split at every weld** into separate bodies carrying spool and weld IDs
   (TR-24): spools `<LINE>-SP<nn>`, welds `<SPOOL>-W<nn>`, line numbers
   exactly as on the P&ID.
-- **Supports:** uniform spacing (planner `plan_run`), STR-PS-001 / STR-PS-002
-  (harness `structural.yaml`) on stainless tube; on carbon steel, per the
+- **Supports:** as few as the three tests of STR-PS-002 need (harness
+  `structural.yaml`; Bob, chat, 2026-12-02), on stainless tube: (1) no span
+  over the limit for the tube size; (2) with any clamped in-line part taken
+  out, the pipe left on each side is still held within the one-side limit,
+  and so is a free end; (3) a support near each pump connection and no
+  hanger over its load limit. No support is placed because a valve or an
+  elbow is near, and none is spaced evenly along a run. Each one lands, in
+  this order, on an equipment nozzle that carries the pipe, a tank side
+  wall or top, a frame member that is there anyway, and only by a pump or
+  strainer a member added for it; two parallel tubes share one bar. The
+  supports are a short named list in the model source (each with its
+  reason), parts per STR-PS-001; `harness/checks/pipe_supports.py` runs the
+  three tests and lists any hanger no test needs. On carbon steel, per the
   governing piping code (SAN-PIPE-001). Supports and their clearances allow
   for the insulation thickness on insulated lines, `unknown` until the line
   list sets it. Accepted findings are in the project's

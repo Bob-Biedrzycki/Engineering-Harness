@@ -12,8 +12,21 @@
 # recorded as an ASSUMPTION until Bob designates a rule.
 meta:
   owner: "<project engineer>"
-  revision: 11
+  revision: 12
   status: >-
+    Rev 12, 2026-12-02: STR-PS-002 rewritten. A support is now placed only where one of three tests needs it (span;
+    held from one side when a clamped part is out or at a free end; the pump connections and the load per hanger)
+    and lands, in order, on nothing (an equipment nozzle carries the pipe), a tank side wall or top, a frame member
+    that is there for another reason, and only by a pump a member added for it (Bob, chat, 2026-12-02: "I very much
+    like the new pipe support logic and would like to applied company wide for any future revisions ... We should
+    not rely on the old way at any approval level"). Withdrawn with their keys: a support within 12 in of each side
+    of every in-line component (max_from_component_in), within 24 in of every elbow (max_from_elbow_in) and a guide
+    on every vertical run over 48 in (vertical_guide_over_in). min_clear_of_joint_in 2.0 becomes 1.0 (the collar on
+    straight tube). Keys added: max_held_one_side_in, max_load_per_hanger_lb, landing_order, approximate_weight_lb.
+    STR-PS-001: a bar may land on a tank side wall or top, two parallel tubes may share one bar, and no post or
+    member is built to shorten a drop; its keys and values are unchanged. Every reader was changed in the same
+    edit (harness/checks/pipe_supports.py, harness/lib/accepted_findings.py); the model reads none of the
+    withdrawn keys.
     Rev 11, 2026-11-23: STR-PS-001 support bar under the 1.0 in hanger (HS-100T-H) is a 1/2 in solid round bar, max
     length 17.2 in by the same sway check (Bob, chat, 2026-11-23: "Yes, 1/2 in bar", answering Q-0081). Key added:
     support_member.by_od_in "1.0" (the 3/4 in values stay the default for 2.0 and 3.0 in); hanger weld_fit and
@@ -51,25 +64,28 @@ pipe_supports:
       collar (hanger below) on one support member: a 3/4 in diameter solid
       round bar (1/2 in under the 1.0 in hanger, support_member by_od_in),
       ASTM A276 / A479 304, standing straight under the tube
-      centreline from the frame member or equipment top it stands on to the
+      centreline from what it lands on (STR-PS-002 landing_order: a tank top,
+      a frame member) to the
       centre of the outer flat of the hanger's lower bracket. The bar top is
       fillet welded all round to that flat and the bar bottom is fillet welded
-      all round to the member or equipment top, both CONTINUOUS (no stitch
+      all round to what it lands on, both CONTINUOUS (no stitch
       welds; SAN-FRAME-001); a solid bar has no open end to seal. A hung
       support (the bar down from above to the outer flat of the upper
-      bracket) and a side support (a horizontal bar from a member face to the
-      outer flat of a hanger turned to face it) use the same parts and welds,
-      turned. The collar is rated at or above the design temperature of the
+      bracket) and a side support (a horizontal bar from a tank side wall or
+      a member face to the outer flat of a hanger turned to face it) use the
+      same parts and welds, turned. Two parallel tubes may share one bar: it
+      stands between them and each hanger is turned so the outer flat of its
+      lower bracket faces the bar and is fillet welded along it, both sides. The collar is rated at or above the design temperature of the
       line it carries (collar_selection). The collar is out of the brackets
       while welding; heat tint is removed from the bracket and the bar and
       they are passivated (ASTM A380 / A967), and the collar goes back only on
       a cool, rinsed, dry bracket. Length: no bar is longer than
       support_member max_length_in, the length at which its sway at the
       hanger under the sizing load case reaches sway_limit_in. Where the drop
-      is longer, a post or member (PS-nnn or FM-nnn, sealed per
-      SAN-FRAME-001) brings the bar's base up so the bar stays within
-      max_length_in, as the earlier 5/8 in rod rule did (a 12 in rod with a
-      post making up the height, before Rev 4 of this rule). The bar is not
+      is longer, the support lands on something nearer (STR-PS-002
+      landing_order) or is moved along the tube; no post or member is built
+      to shorten a drop (withdrawn at Rev 12 of this file), except a member
+      by a pump as STR-PS-002 allows. The bar is not
       made larger instead: a bar over 3/4 in plus its two fillet legs would
       not land on the 1.00 in wide bracket. Under the 1.0 in hanger, whose
       bottom flat is 0.412 in across, the bar is 1/2 in.
@@ -81,9 +97,9 @@ pipe_supports:
       I_in4: 0.01553                # pi d^4 / 64
       S_in3: 0.04142                # pi d^3 / 32
       max_length_in: 29.6           # (sway_limit_in x 3 x E_psi x I_in4 / side_load_lb)^(1/3) = 29.66 in, rounded down
-      length: member or equipment top to the hanger bracket flat, at most max_length_in; a longer drop stands the bar on a post or member (rule)
-      orientation: standing (vertical, under the tube centreline); hung (vertical, from above); side (horizontal, from a member face)
-      ends: fillet weld all round, continuous, both ends (top to the bracket's outer flat, bottom to the member or equipment top)
+      length: what the bar lands on to the hanger bracket flat, at most max_length_in; a longer drop lands somewhere nearer (rule)
+      orientation: standing (vertical, under the tube centreline); hung (vertical, from above); side (horizontal, from a tank side wall or a member face); shared (vertical, between two parallel tubes)
+      ends: fillet weld all round, continuous, both ends (one to the bracket's outer flat, the other to what the bar lands on); a shared bar is welded along each bracket flat, both sides
       by_od_in:                     # the values above are for 2.0 and 3.0 in tube; a size listed here overrides them
         "1.0":                      # Bob, chat, 2026-11-23: "Yes, 1/2 in bar" (Q-0081)
           diameter_in: 0.5
@@ -245,8 +261,9 @@ pipe_supports:
       2026-11-22: "I'm told that 'fab shop can weld the support post from 3/4
       solid rod', i suspect we still want to limit the length of the rod as we
       did in the past."; the limit is the existing sway load case (5 lb, 0.1
-      in, CPME practice) applied to the bar, with a post making up a longer
-      drop as the earlier rod rule did. 1/2 in bar under the 1.0 in hanger:
+      in, CPME practice) applied to the bar. A post making up a longer drop,
+      as the earlier rod rule had, was withdrawn at Rev 12 (2026-12-02): a
+      support lands where the bar is short enough. 1/2 in bar under the 1.0 in hanger:
       Bob, chat, 2026-11-23: "Yes, 1/2 in bar" (Q-0081). Dimensions and materials from the AWI
       cut sheets and product page (hanger source). Weld cleaning and
       passivation ASTM A380 / A967; continuous welds SAN-FRAME-001.
@@ -262,31 +279,62 @@ pipe_supports:
 
   - id: STR-PS-002
     rule: >-
-      Supports (STR-PS-001 hangers, or an equipment nozzle or frame member that
-      carries the tube) on 2.0 in OD tube are placed so that: (a) no span
-      between adjacent supports along the tube centreline exceeds
-      max_span_in; (b) every inline valve, check valve, strainer, instrument or
-      other inline component has a support on each side within
-      max_from_component_in of its clamp face (a component never counts as a
-      support); (c) every change of direction has a support on at least one
-      leg within max_from_elbow_in of the elbow's tangent point; (d) every
-      pump suction and discharge connection has a support within
-      max_from_pump_in of the pump's clamp face, so the pump casing does not
-      carry the pipe weight; (e) a vertical run longer than
-      vertical_guide_over_in gets one guide; (f) no hanger sits on a weld, a
-      ferrule or a clamp: the hanger centre is at least min_clear_of_joint_in
-      along the tube from any butt weld, ferrule face or clamp, so the collar
-      bears on straight tube and every weld stays visible for inspection
+      A support is placed only where one of the three tests below needs it,
+      and it lands on what is already there (landing_order). A hanger that no
+      test needs is not placed. Nothing else calls for a support: not an
+      elbow, not a valve or instrument by itself, not the length of a
+      vertical run. What counts as a support: an STR-PS-001 hanger, or an
+      equipment nozzle or pump connection the pipe is made up to (the pump
+      connections have their own test, 3). An in-line component never counts
+      as a support.
+      Test 1, span: no span between adjacent supports along the tube
+      centreline is longer than max_span_in.
+      Test 2, held from one side: with any one clamped in-line component
+      taken out, the pipe left on each side of it is still held, a support
+      within max_held_one_side_in of the open face along the pipe; a free end
+      (a tie-in, a cap, an open end) is within the same distance of a support.
+      A side with no support on it at all that runs out to a tie-in or an
+      open end comes off with the part, or is plant pipe's to carry, and is
+      not a finding.
+      Test 3, pump and load: every pump suction and discharge connection has
+      a support within max_from_pump_in of the pump's clamp face, so the pump
+      casing does not carry the pipe; and no hanger carries more than
+      max_load_per_hanger_lb (the STR-PS-001 load basis), tube water full plus
+      the in-line components, shared between the two nearest supports.
+      Where the hanger sits: on straight tube, its centre at least
+      min_clear_of_joint_in along the tube from the tube's end (a butt weld
+      or a ferrule), so the collar bears on tube and the weld stays in view
       (SAN-WELD-001).
+      Landing, in this order: (1) an equipment nozzle carries the pipe and no
+      hanger is needed; (2) a bar off a tank side wall or tank top; (3) a bar
+      off a frame member that is there for another reason; (4) only by a pump
+      or its strainer, and sparingly, a short member added to carry a bar,
+      each one named with its reason. Two parallel tubes share one bar where
+      their hangers allow it (STR-PS-001).
     applies_to: 2.0 in OD x 0.065 in wall stainless sanitary tube, water full
     max_span_in: 84
-    max_from_component_in: 12
-    max_from_elbow_in: 24
+    max_held_one_side_in: 42
     max_from_pump_in: 24
-    vertical_guide_over_in: 48
-    min_clear_of_joint_in: 2.0
+    max_load_per_hanger_lb: 50
+    min_clear_of_joint_in: 1.0
+    landing_order:
+      - equipment nozzle carries the pipe (no hanger)
+      - tank side wall or tank top
+      - frame member that is there for another reason
+      - member added for the support, by a pump or its strainer only, sparingly
+    approximate_weight_lb:           # used only where a component has no recorded weight; always listed as approximate
+      by_tag_prefix:
+        XV: 10                       # actuated sanitary butterfly valve
+        HV: 4                        # manual sanitary butterfly valve
+    weights: >-
+      A component's weight is its recorded weight (equipment list, component
+      register). Where none is recorded, the approximate weight for its tag
+      prefix above is used, or a project value by tag
+      (approximate_weight_lb by_tag in the project's entry), and the check
+      lists it as approximate. A component with neither is carried at zero
+      and listed as not checked. No other weight is assumed.
     sizing_basis: >-
-      First-pass check, not a certification (Gate 3). Simply supported span,
+      First-pass check, not a certification (Gate 3). Span: simply supported,
       316L at 200 F (E 27,000 ksi), 2.0 x 0.065 in tube (I 0.1851 in4, S
       0.1851 in3), tube plus water 2.56 lb/ft, plus one 10.2 lb valve at mid
       span (a 2 in sanitary butterfly valve with actuator). Governing limit:
@@ -298,33 +346,52 @@ pipe_supports:
       allowable for A270 316L at 200 F (ASME B31.3 Table A-1, value unverified);
       first-mode frequency about 21 Hz; reaction at each support about 28 lb,
       inside the 50 lb load basis of STR-PS-001. At 96 in the sag with a valve
-      is 0.085 in, over the limit. Dixon's 2 in sanitary hanger installation
-      note (support every 10 ft, each side of every valve as close as
-      possible, each change of direction) is the looser trade practice this
-      rule tightens. The 12, 24 and 48 in placement values and the 2.0 in
-      joint clearance are CPME practice set at first pass: 2.0 in covers the
-      0.75 in half length of the 1.50 in AWI hanger collar (STR-PS-001 rev 9,
-      CP-200T / CH-200T) plus the 0.500 in length of a 2 in short weld
-      ferrule, leaving about 0.75 in for the clamp band and the ferrule's weld
-      to the tube (0.7 in with the 1.550 in McMaster cushion before rev 9).
+      is 0.085 in, over the limit. Held from one side: half the span limit, 42
+      in. A tube fixed at its support and free at the other end, same E and
+      section: water full with a 10.2 lb valve at the free end it sags 0.067
+      in at 42 in (0.017 in from the tube and water, 0.050 in from the valve),
+      about the same 1/16 in; drained, with the part out, 0.009 in, and the
+      bending stress at the support is 3.3 ksi water full with the valve. Pump:
+      24 in, CPME practice set at first pass, unchanged. Load per hanger: the
+      50 lb basis of STR-PS-001. Joint clearance 1.0 in: the 0.75 in half
+      length of the 1.50 in AWI hanger collar (STR-PS-001) plus 0.25 in, so
+      the collar is on tube and clear of the end weld. Dixon's 2 in sanitary
+      hanger installation note (support every 10 ft, each side of every valve,
+      each change of direction) is trade practice this rule no longer follows
+      for valves and changes of direction; Rev 11 and earlier did, with a
+      support within 12 in of each side of every in-line component, within
+      24 in of every elbow and a guide on every vertical run over 48 in. The
+      fabricator and welders found the result over-supported (Bob, chat,
+      2026-12-02: "Todd and some welders that have looked at previous models
+      have said there are way too many supports").
     verification: >-
-      Measured on the 3D model along each line's centreline once hangers are
-      modelled (STR-PS-001): spans, distances to component clamp faces,
-      elbows and pump faces, and hanger-to-joint clearance
-      (harness/checks/pipe_supports.py).
+      Measured on the 3D model along each line's centreline
+      (harness/checks/pipe_supports.py): the spans, the pipe left on each
+      side of every in-line component and at every free end, the pump
+      connections, the load on every hanger and the hanger's distance from
+      its tube's ends. The check also lists, as notes and not as findings,
+      each hanger no test needs and what each bar lands on.
     basis: >-
-      CPME practice, sized above. Designation: harness (CPME practice): the
-      spans depend only on the tube, its contents and the slope rule, not on
-      the project.
+      Bob, chat, 2026-12-02: "there are way too many supports and tri
+      clamps" (Todd and the welders, on earlier models); "We are now allowed
+      to weld rods for supports to the tank sides."; "can we not build
+      separate frame members for support, or do so incredibly sparingly. The
+      primary place i can see that as necessary is by the pump."; "Shared
+      supports: L-200 and L-300"; then, on the model built this way: "I very much like the new pipe support logic and would
+      like to applied company wide for any future revisions ... We should not
+      rely on the old way at any approval level". Approximate valve weights:
+      Bob, chat, 2026-12-02 (actuated butterfly valve 10 lb, manual 4 lb).
+      Designation: harness, Bob, chat, 2026-12-02 ("company wide"). Values
+      sized above. ASSUMPTION: welding a support bar to a tank side wall or
+      top is taken as allowed on every CPME skid tank, as Bob's words give
+      it; a tank whose maker forbids it is a project value.
     values_by_od_in:                 # the 2.0 in values are the top-level keys above
       "3.0":
         applies_to: 3.0 in OD x 0.065 in wall stainless sanitary tube, water full
         max_span_in: 96
-        max_from_component_in: 12
-        max_from_elbow_in: 24
+        max_held_one_side_in: 48
         max_from_pump_in: 24
-        vertical_guide_over_in: 48
-        min_clear_of_joint_in: 2.0   # collar side met (HS-300T-C collar CP-300T 1.50 in, as 2 in); provisional on the 3 in short weld ferrule length, not recorded here
+        min_clear_of_joint_in: 1.0   # HS-300T-C collar CP-300T 1.50 in, as 2 in
     sizing_basis_3in: >-
       Same method as sizing_basis (simply supported span, 316L at 200 F, E
       27,000 ksi, sustained sag no more than 1/16 in, one 10.2 lb valve at mid
@@ -334,14 +401,12 @@ pipe_supports:
       50 lb load basis: a support between two full 96 in spans carries about
       50 lb (25 lb from each), at 108 in about 54 lb. At 96 in: sag 0.037 in
       with the valve (0.026 in without), bending stress 1.7 ksi, 5.0 ksi at 3 g
-      vertical in transport (TR-18), first mode about 22 Hz. The 12, 24 and 48
-      in placement values are carried over from 2.0 in as CPME practice. The
-      2.0 in joint clearance holds on the collar side: the 3 in hanger
-      (HS-300T-C, STR-PS-001 rev 9) has the same 1.50 in collar as the 2 in,
-      half length 0.75 in; it stays provisional on the 3 in short weld
-      ferrule length, which this file does not record.
-      First pass, not a certification (Gate 3). Designation: harness (CPME
-      practice).
+      vertical in transport (TR-18), first mode about 22 Hz. Held from one
+      side: half the span limit, 48 in; water full with a 10.2 lb valve at
+      the free end the sag is 0.037 in. The 3 in hanger (HS-300T-C) has the
+      same 1.50 in collar as the 2 in, so the 1.0 in joint clearance is the
+      same. First pass, not a certification (Gate 3). Designation: harness
+      (CPME practice; Bob, chat, 2026-12-02 for the held-from-one-side value).
 
 frame_materials:
   - id: STR-FRAME-001

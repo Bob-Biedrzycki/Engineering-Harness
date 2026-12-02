@@ -20,14 +20,9 @@ GOOD = """interference:
   - between: [TK-A, TK-B]
     record: "tanks butt (Bob, chat, test)"
 pipe_supports:
-  zone:
-    components: [FT-T, CV-T]
-    record: "carried by the bypass line (Bob, chat, test)"
-  on_nozzle: "carried by the nozzle (Bob, chat, test)"
-  named:
-    STR-T: "no tube for a hanger (Bob, chat, test)"
-  clearance:
-    "L-T tail support": "tube too short (Bob, chat, test)"
+  accepted:
+    "held XV-T out": "carried by the next line (Bob, chat, test)"
+    "span hanger on L-T-SP01.pc02 | TK-T.N1": "nothing to land on (Bob, chat, test)"
 """
 
 
@@ -43,33 +38,26 @@ class Load(unittest.TestCase):
         d = AF.load(Path(tempfile.mkdtemp(prefix="accepted-")) / AF.NAME)
         self.assertEqual(d, {})
         self.assertEqual(AF.interference_pairs(d), {})
-        ps = AF.pipe_supports(d)
-        self.assertEqual(ps["zone"], {"comps": set(), "why": ""})
-        self.assertIsNone(ps["on_nozzle"])
-        self.assertIsNone(ps["tie_in"])
-        for k in AF.PS_MAPS:
-            self.assertEqual(ps[k], {})
+        self.assertEqual(AF.pipe_supports(d), {})
 
     def test_good_file(self):
         d = AF.load(scratch(GOOD))
         self.assertEqual(AF.interference_pairs(d), {frozenset({"TK-A", "TK-B"}): "tanks butt (Bob, chat, test)"})
         ps = AF.pipe_supports(d)
-        self.assertEqual(ps["zone"]["comps"], {"FT-T", "CV-T"})
-        self.assertIn("bypass line", ps["zone"]["why"])
-        self.assertIn("nozzle", ps["on_nozzle"])
-        self.assertIsNone(ps["tie_in"])
-        self.assertEqual(list(ps["named"]), ["STR-T"])
-        self.assertEqual(ps["elbow"], {})
-        self.assertEqual(list(ps["clearance"]), ["L-T tail support"])
+        self.assertEqual(sorted(ps), ["held XV-T out", "span hanger on L-T-SP01.pc02 | TK-T.N1"])
+        self.assertIn("next line", ps["held XV-T out"])
 
     def test_faults_are_refused(self):
         for text, part in (("- a list\n", "not a mapping"),
                            ("sanitary: {}\n", "unknown section"),
                            ("interference:\n  - between: [TK-A]\n    record: x\n", "two owner names"),
                            ("interference:\n  - between: [TK-A, TK-B]\n", "no record"),
-                           ("pipe_supports:\n  named:\n    STR-T: \"\"\n", "no record"),
-                           ("pipe_supports:\n  zone: {components: [FT-T]}\n", "zone"),
-                           ("pipe_supports:\n  hangers: {}\n", "unknown key"),
+                           ("pipe_supports:\n  accepted:\n    \"held XV-T out\": \"\"\n", "no record"),
+                           ("pipe_supports:\n  accepted:\n    \"XV-T\": \"x\"\n", "not a finding id"),
+                           ("pipe_supports:\n  accepted: [a]\n", "not a mapping"),
+                           # the keys of the support rule withdrawn 2026-12-02 are refused, not read
+                           ("pipe_supports:\n  named:\n    STR-T: \"x\"\n", "unknown key"),
+                           ("pipe_supports:\n  zone: {components: [FT-T], record: x}\n", "unknown key"),
                            ("interference: [\n", "could not be read")):
             with self.assertRaises(ValueError) as cm:
                 AF.load(scratch(text))

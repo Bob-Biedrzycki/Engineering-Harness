@@ -13,16 +13,12 @@ Every record quotes Bob (or names the DEC / Q) and says what was accepted. A mis
     interference:                 # harness/checks/interference.py
       - between: [TK-101, TK-102]            # the two owners whose bodies touch
         record: "tanks butt; corner lugs trimmed to fit (DEC-nnnn)"
-    pipe_supports:                # harness/checks/pipe_supports.py (STR-PS-002)
-      zone:                                   # in-line components carried through other supports
-        components: [FT-101, CV-103]
-        record: "..."
-      on_nozzle: "..."                        # a valve clamped straight on an equipment nozzle
-      tie_in: "..."                           # a face that looks onto a tie-in
-      named: {STR-101: "..."}                 # component tag -> record
-      elbow: {L-140-SP01.pc05: "..."}         # elbow piece id -> record
-      pump: {"P-101 discharge": "..."}        # pump connection label -> record
-      clearance: {"L-100 supply tail support": "..."}   # start of the support member's role -> record
+    pipe_supports:                # harness/checks/pipe_supports.py (STR-PS-002, the three tests)
+      accepted:                               # finding id -> record. The id is the text in square brackets at the
+        "held XV-901 out": "..."              # start of the check's finding line: "span <support> | <support>",
+        "pump P-901 discharge": "..."         # "held <tag> in|out", "end <free end>", "pump <connection>",
+                                              # "load <support>", "clear hanger on <piece>". It names pieces and tags,
+                                              # never a PS number.
     sanitary_routing:             # harness/checks/sanitary_routing.py (SAN-SLOPE-001, SAN-DL-001)
       - object: "L-100 riser drain tee"                 # the routing row's object
         value: "L 4.75 in, D 1.870 in, L/D 2.54"        # its exact measured value; a changed value fails again
@@ -38,8 +34,7 @@ from pathlib import Path
 import repo_paths as rp
 
 NAME = "accepted-findings.yaml"
-PS_MAPS = ("named", "elbow", "pump", "clearance")
-PS_TEXTS = ("on_nozzle", "tie_in")
+PS_KINDS = ("span", "held", "end", "pump", "load", "clear", "stress")   # the first word of a pipe support finding id
 FAULT = ""      # why the project's file could not be used ("" = fine, or no file)
 
 
@@ -75,22 +70,18 @@ def problems(d) -> list[str]:
     ps = d.get("pipe_supports") or {}
     if not isinstance(ps, dict):
         return out + ["pipe_supports is not a mapping"]
-    out += [f"pipe_supports: unknown key {k!r}" for k in ps if k not in ("zone", *PS_TEXTS, *PS_MAPS)]
-    z = ps.get("zone")
-    if z is not None and not (isinstance(z, dict) and isinstance(z.get("components"), list)
-                              and str(z.get("record") or "").strip()):
-        out.append("pipe_supports zone: needs `components` (a list) and a `record`")
-    for k in PS_TEXTS:
-        if ps.get(k) is not None and not str(ps[k]).strip():
-            out.append(f"pipe_supports {k}: empty record")
-    for k in PS_MAPS:
-        m = ps.get(k)
-        if m is None:
-            continue
-        if not isinstance(m, dict):
-            out.append(f"pipe_supports {k}: not a mapping of name -> record")
-        else:
-            out += [f"pipe_supports {k} {n!r}: no record" for n, r in m.items() if not str(r or "").strip()]
+    out += [f"pipe_supports: unknown key {k!r} (the one key is `accepted`: finding id -> record)" for k in ps
+            if k != "accepted"]
+    acc = ps.get("accepted")
+    if acc is None:
+        return out
+    if not isinstance(acc, dict):
+        return out + ["pipe_supports accepted: not a mapping of finding id -> record"]
+    for n, r in acc.items():
+        if str(n).split(" ")[0] not in PS_KINDS:
+            out.append(f"pipe_supports accepted {n!r}: not a finding id (it starts with one of {', '.join(PS_KINDS)})")
+        if not str(r or "").strip():
+            out.append(f"pipe_supports accepted {n!r}: no record")
     return out
 
 
@@ -116,18 +107,11 @@ def interference_pairs(d: dict | None = None) -> dict[frozenset, str]:
     return {frozenset(x.strip() for x in e["between"]): str(e["record"]).strip() for e in d.get("interference") or []}
 
 
-def pipe_supports(d: dict | None = None) -> dict:
-    """The seven accept records of harness/checks/pipe_supports.py: zone ({"comps": set, "why": str}), on_nozzle and
-    tie_in (str or None), named, elbow, pump, clearance (dicts name -> record)."""
+def pipe_supports(d: dict | None = None) -> dict[str, str]:
+    """finding id -> record, for harness/checks/pipe_supports.py (the id is the bracketed start of a finding line)."""
     d = _project() if d is None else d
     ps = d.get("pipe_supports") or {}
-    z = ps.get("zone") or {}
-    out = {"zone": {"comps": {str(c).strip() for c in z.get("components") or []}, "why": str(z.get("record") or "").strip()}}
-    for k in PS_TEXTS:
-        out[k] = str(ps[k]).strip() if ps.get(k) else None
-    for k in PS_MAPS:
-        out[k] = {str(n): str(r).strip() for n, r in (ps.get(k) or {}).items()}
-    return out
+    return {str(n).strip(): str(r).strip() for n, r in (ps.get("accepted") or {}).items()}
 
 
 def sanitary_routing(d: dict | None = None) -> dict[tuple[str, str], str]:
