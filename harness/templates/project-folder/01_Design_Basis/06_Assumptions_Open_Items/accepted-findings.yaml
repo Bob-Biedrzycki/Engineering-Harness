@@ -9,12 +9,7 @@
 #   - between: [<owner>, <owner>]
 #     record: "<what touches and why it is accepted> (Bob, chat, <date>: \"<his words>\")"
 # pipe_supports:
-#   zone:
-#     components: [<tag>, <tag>]
-#     record: "..."
-#   on_nozzle: "..."
-#   tie_in: "..."
-#   named: {<tag>: "..."}
-#   elbow: {<piece id>: "..."}
-#   pump: {"<P-nnn discharge>": "..."}
-#   clearance: {"<start of the support member's role>": "..."}
+#   accepted:
+#     "<finding id>": "<what was accepted> (Bob, chat, <date>: \"<his words>\")"
+#   (the finding id is the text in square brackets at the start of the check's finding line, for example
+#   "held <tag> out", "span <support> | <support>", "pump <P-nnn discharge>"; it never holds a PS number)

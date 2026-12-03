@@ -29,6 +29,17 @@ class UntaggedKinds(unittest.TestCase):
         self.assertFalse(re.match(PC.UNTAGGED_KINDS["frame"], "FT-01"))
         self.assertFalse(re.match(PC.UNTAGGED_KINDS["support"], "PS-1"))
 
+    def test_cable_guides_are_untagged_hardware(self):
+        # Bob, chat, 2026-12-02: cable and air line guides are frame hardware, numbered CG-nnn, never P&ID tags
+        self.assertTrue(re.match(PC.UNTAGGED_KINDS["guide"], "CG-001"))
+        self.assertFalse(re.match(PC.UNTAGGED_KINDS["guide"], "FM-001"))
+
+    def test_cables_and_air_tubes_are_untagged(self):
+        # Bob, chat, 2026-12-02: the wiring (WC-nnn) and air tubing (AT-nnn) run in the guides, never P&ID tags
+        self.assertTrue(re.match(PC.UNTAGGED_KINDS["cable"], "WC-001"))
+        self.assertTrue(re.match(PC.UNTAGGED_KINDS["cable"], "AT-012"))
+        self.assertFalse(re.match(PC.UNTAGGED_KINDS["cable"], "TT-101"))
+
 
 if __name__ == "__main__":
     unittest.main()
