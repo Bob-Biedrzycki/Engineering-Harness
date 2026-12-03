@@ -35,6 +35,9 @@ if rp.HAS_MODEL:
 # id a model gives one is accepted (an empty pattern); a project's own numbering stays as its model writes it.
 UNTAGGED_KINDS = {"frame": r"^FM-\d{3}$", "support": r"^PS-\d{3}$", "plate": r"^PL-\d{3}$", "reservation": r"^$",
                   "foot": r"",
+                  # cable and air line guides (brackets, strips and rings that carry instrument cables and air
+                  # tubing; Bob, chat, 2026-12-02) are frame hardware like the feet, never P&ID tags: CG-nnn
+                  "guide": r"^CG-\d{3}$",
                   # loose clamped commodity fittings (e.g. a TC end cap) are untagged like the spool fittings,
                   # but must carry a line on line-list.csv
                   "fitting": r"^$"}
