@@ -196,8 +196,12 @@ def finish_drawing_checks(procs: dict) -> tuple[list[dict], dict]:
                 errs.append(f"{'layout' if sect.startswith('LAYOUT') else 'error'}: {ln[4:].strip()}")
             elif not ln.startswith("  "):
                 sect = None
-        if p.returncode not in (0, 1) and not errs:
-            errs.append(f"generator stopped (exit {p.returncode}); see {_rel(log)}")
+        # any non-zero exit with nothing listed is a generator that stopped before its report (a SystemExit with a
+        # message exits 1 and prints one line): never read as drawn (found 2026-12-03, when three such stops let a
+        # model revision be filed with no drawings)
+        if p.returncode != 0 and not errs:
+            last = next((ln.strip() for ln in reversed(text) if ln.strip()), "no output")
+            errs.append(f"generator stopped (exit {p.returncode}): {last[:200]}")
         for e in errs:
             out.append(item(f"drawing:{name}:{e}", f"{name} cannot be drawn cleanly from this build - {e} "
                                                     f"(generator log {_rel(log)})", True))
