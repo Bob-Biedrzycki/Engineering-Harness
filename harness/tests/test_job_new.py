@@ -95,7 +95,9 @@ class NewJob(unittest.TestCase):
         self.assertEqual((new["drive_folder_url"], new["drive_folder_id"], new["rclone_remote"]),
                          ("unknown", "unknown", "unknown"))
         self.assertEqual(new["directories"], old["directories"])
-        self.assertEqual(new["exclude"], old["exclude"])
+        # the excludes are the ones every job starts with, never --from-job's own (they name its projects' folders)
+        self.assertEqual(new["exclude"], list(JN.GENERIC_EXCLUDE))
+        self.assertFalse([e for e in new["exclude"] if "Project-" in e or " " in e])
         self.assertEqual(new["large_file_bytes"], old["large_file_bytes"])
 
     def test_carryover_terms_carry_banned_and_this_job(self):

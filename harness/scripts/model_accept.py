@@ -272,7 +272,7 @@ def main() -> int:
         # the drawings are part of the preflight; a build that did not draw them is not a preflight
         items.append(pf.item("drawing:preflight", f"the preflight build {fast.name} drew no drawing (model_iterate.py "
                                                   f"{' '.join(PREFLIGHT_FLAGS)}); see {rp.rel(fast / 'logs')}", True))
-    print(f"    preflight build {rp.rel(fast)}: {'PASS' if rc == 0 else 'FAIL'} in {summ['seconds']:.0f} s")
+    print(f"    preflight build {fast.name} ({fast.where()}): {'PASS' if rc == 0 else 'FAIL'} in {summ['seconds']:.0f} s")
     for name, d in summ.get("drawing_checks", {}).items():
         print(f"    {name}: {d['clouds']} content cloud(s) against its last filed sheet")
     if a.preflight_only:

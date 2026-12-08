@@ -18,8 +18,8 @@ The three-tier model pipeline (Bob, chat, 2026-10-02: make
 iteration fast and close-out unattended). Skill: .claude/skills/model-iterate.
 
 Runs, in this order (independent steps in parallel):
-    1. lists        <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_lists.py      takeoffs, manifest, layout note (repo venv, harness/tools/venv)
-    2. step         <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_step_direct.py   assembly STEP (cad venv, harness/tools/venv-cad)
+    1. lists        <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_lists.py      takeoffs, manifest, layout note (repo venv, harness/tools/venv)
+    2. step         <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_step_direct.py   assembly STEP (cad venv, harness/tools/venv-cad)
        in parallel with step:
          interference   harness/checks/interference.py
          pipe_supports  harness/checks/pipe_supports.py --report <build>   pipe-support-calc.csv / .md
@@ -27,7 +27,7 @@ Runs, in this order (independent steps in parallel):
     3. after step, in parallel:
          envelope       harness/checks/envelope.py   (measures the new STEP too)
          materials      harness/checks/materials.py  (every fabricated body against the materials list)
-         glb            <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_glb.py
+         glb            <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_glb.py
     4. looks        <project>/03_Working_Design/CAD/09_Presentation/presentation_materials.py --glb <build GLB> --looks-only: one line,
                     "looks: n of m required instruments realistic; missing: ...", materials.yaml required_looks.
                     Report only: never fails the build. Not run by --fast (its GLB is not the export's).
@@ -272,7 +272,7 @@ def main() -> int:
     zipper = threading.Thread(target=lambda: zipped.extend(mb.zip_earlier_steps(mb.BUILD)), daemon=True)
     zipper.start()
 
-    results["lists"] = Step("lists", [PY, src_dir / "export_lists.py"]).wait()
+    results["lists"] = Step("lists", [PY, src_dir / "export_lists.py", "--out", out]).wait()
     say("lists", results["lists"])
     if results["lists"]["exit"] != 0 and not a.keep_going:
         print("model_iterate: STOPPED - export_lists reported model problems (fix the model, or --keep-going)")
@@ -445,8 +445,9 @@ def fast(a) -> int:
     rc = finish(results, started, t0, mt, newest, out, open_items=shown + carried, drawings=drawing_info)
     kept = KEPT or rp.build_at(out)
     carried_p = kept / pf.CARRIED_NAME
-    if (kept / glb.name).exists():
-        print(f"model_iterate --fast: view {kept / glb.name}")
+    kept_glb = kept / f"{mb.DOC_ID}-{kept.name}.glb"   # by the kept name: keep_build may have renumbered the build
+    if kept_glb.exists():
+        print(f"model_iterate --fast: view {kept_glb}")
     if a.request:
         hard = sum(1 for i in shown if i["hard"])
         mb.log_row(kept.name, a.request, a.change,
@@ -482,6 +483,21 @@ def finish(results: dict, started: str, t0: float, mt: float, newest: Path, fast
         summary["open_items"] = open_items
     if drawings:
         summary["drawing_checks"] = drawings
+    # each step's log is recorded where it is kept, not in the staging folder, which is gone when the build is kept
+    staged = rp.build_at(fast_dir) if fast_dir else mb.BUILD
+    kept_logs = rp.Build(staged.name, staged.doc_id, staged.working, staged.home) / "logs"
+    where = lambda p: rp.rel(p) if rp.REPO in Path(p).resolve().parents else Path(p).as_posix()  # noqa: E731
+    for r in results.values():
+        if r.get("log"):
+            r["log"] = where(kept_logs / Path(r["log"]).name)
+    if staged.stage is not None:
+        # the drawing checks' logs too: the findings that name one (generator log ...) and the drawing records
+        was, now = where(Path(staged.stage) / "logs"), where(kept_logs)
+        for i in open_items or []:
+            i["text"] = i["text"].replace(was, now)
+        for d in (drawings or {}).values():
+            if d.get("log"):
+                d["log"] = d["log"].replace(was, now)
     # every build keeps its own summary; model_file.py reads a full build's
     (fast_dir / "iterate-summary.json" if fast_dir else mb.SUMMARY).write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")

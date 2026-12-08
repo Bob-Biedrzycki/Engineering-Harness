@@ -138,6 +138,50 @@ class CurrentBuild(Scratch):
         self.assertEqual(rp.current_build() / "bom-model.csv", running / "bom-model.csv")
         self.assertEqual(str(rp.current_build()), str(self.stage / "revA-full-003"))
 
+    def test_a_full_build_still_staged_is_not_the_current_build(self):
+        # another session's build in progress, or one that stopped part-way: not finished, so never read
+        want = self.make("revA-full-002")
+        self.staged("revA-full-003", "bom-model.csv")
+        self.assertEqual(rp.current_build(), want)
+        self.assertIsNone(rp.current_build().stage)
+
+
+class Repairs(Scratch):
+    """Filing-system repair, 2026-12-08: the paths a full build, an acceptance and a renumbered build take."""
+
+    def test_a_landed_name_goes_to_the_folder_for_its_kind(self):
+        kept = self.make("revA-full-001", "spool-list.csv", "M-1.glb")
+        self.assertEqual(kept / "M-1-revA-full-001-spool-list.csv", kept / "spool-list.csv")
+        self.assertEqual(kept / "M-1-revA-full-001.glb", kept / "M-1.glb")
+        self.assertEqual(kept / "M-1-revA-full-001-manifest.json", kept / "manifest.json")
+
+    def test_where_names_a_kept_build_outside_the_repo(self):
+        kept = self.make("revA-fast-001", "bom-model.csv")      # the scratch folder is not under the repo
+        self.assertTrue(kept.where().endswith("/revA/M-1-revA-fast-001*"), kept.where())
+        self.assertIn(str(self.stage / "revA-fast-002"), self.staged("revA-fast-002").where())
+
+    def test_a_build_is_not_a_path(self):
+        # a Build is named, never turned into a path: rp.rel(build) and build.mkdir() were the 2026-12-08 crashes
+        kept = self.make("revA-fast-001", "bom-model.csv")
+        with self.assertRaises(TypeError):
+            rp.rel(kept)
+        self.assertFalse(hasattr(kept, "mkdir"))
+        self.assertEqual(kept.name, "revA-fast-001")
+
+    def test_a_renumbered_build_keeps_its_log_paths_and_model_name(self):
+        self.make("revA-fast-001", "bom-model.csv")
+        b = self.staged("revA-fast-001", "bom-model.csv", "M-1-revA-fast-001.glb")
+        (b.stage / "iterate-summary.json").write_text(
+            '{"build": "revA-fast-001", "steps": {"lists": {"log": "x/revA/M-1-revA-fast-001-logs/lists.log"}}}',
+            encoding="utf-8")
+        kept = mb.keep_build(b)
+        self.assertEqual(kept.name, "revA-fast-002")
+        text = (kept / "iterate-summary.json").read_text(encoding="utf-8")
+        self.assertNotIn("revA-fast-001", text)
+        self.assertIn("M-1-revA-fast-002-logs/lists.log", text)
+        self.assertTrue((kept / f"M-1-{kept.name}.glb").is_file())      # what model_iterate --fast prints to view
+        self.assertTrue((kept / "logs" / "lists.log").is_file())
+
 
 class NewBuild(Scratch):
     def test_one_counter_for_both_kinds(self):

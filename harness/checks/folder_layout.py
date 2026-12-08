@@ -98,12 +98,12 @@ MAP = (
 # listed because the typicals folder holds only the folders it uses, so they are not template folders there.
 def _working() -> tuple:
     out, parents = [], set()
-    held = [(f, True) for f in rp.BUILD_FOLDERS] + [(f"CAD/06_Drawings/{k}", False) for k in rp.DRAWING_FOLDERS]
+    held = [(f, True) for f in rp.BUILD_FOLDERS] + [(f"CAD/06_Drawings/{k}", True) for k in rp.DRAWING_FOLDERS]
     for folder, first in held:
         parts = folder.split("/")
         parents |= {"/".join(parts[:i]) for i in range(1, len(parts) + 1)}
         out += [f"{folder}/rev*/**"] + ([f"{folder}/first/**"] if first else [])
-    out += ["CAD/03_Fabricated_Parts/Frame/Weld_Samples/**", "PID/01_Native", "PID/01_Native/rev*/**",
+    out += ["CAD/03_Fabricated_Parts/Frame/Weld_Samples/**", "PID/01_Native", "PID/01_Native/rev*/**", "PID/01_Native/first/**",
             "PID/01_Native/src/**", "CAD/08_Design_Alternatives"]
     return tuple(sorted(parents)) + tuple(out)
 

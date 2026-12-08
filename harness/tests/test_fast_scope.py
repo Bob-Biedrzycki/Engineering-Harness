@@ -372,8 +372,9 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        fast = root / "revC-fast-001"
-        fast.mkdir()
+        # a kept build, as latest_fast_build returns it (rp.Build, not a folder: 2026-12-08, the run crashed on one)
+        fast = rp.Build("revC-fast-001", "M-1", root / "03_Working_Design", root / "03_Working_Design" / "CAD" / "01_Model")
+        (fast / "iterate-summary.json").parent.mkdir(parents=True)
         (fast / "iterate-summary.json").write_text(json.dumps(
             {"seconds": 1, "open_items": [], "drawing_checks": {"P&ID": {"clouds": 1}}}), encoding="utf-8")
         calls = []
@@ -398,7 +399,7 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
                 mock.patch.object(ma.mb, "BUILD", root / "revC-full-002"), \
                 mock.patch.object(ma.pf, "start_drawing_checks", return_value={}) as start, \
                 mock.patch.object(ma.pf, "finish_drawing_checks", return_value=(bad, {})), \
-                mock.patch.object(ma.rp, "rel", side_effect=lambda p: str(p)), \
+                mock.patch.object(ma.rp, "rel", side_effect=lambda p: str(Path(p))), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = ma.main()
         self.assertEqual(rc, 3)
@@ -407,6 +408,7 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
         self.assertFalse(any("model_file.py" in c for c in calls))
         self.assertIn("NOTHING FILED", buf.getvalue())
         self.assertIn("generator log L", buf.getvalue())
+        self.assertIn("preflight build revC-fast-001 (", buf.getvalue())
 
 
 if __name__ == "__main__":

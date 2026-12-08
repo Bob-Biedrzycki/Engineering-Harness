@@ -147,8 +147,8 @@ def keep_build(build: rp.Build) -> rp.Build:
                 p.rename(p.with_name(p.name.replace(build.name, new.name)))
         summary = build.stage / "iterate-summary.json"
         if summary.is_file():
-            summary.write_text(summary.read_text(encoding="utf-8").replace(f'"build": "{build.name}"',
-                                                                           f'"build": "{new.name}"'),
+            # the build's name wherever the summary holds it: `build` and each step's kept log path
+            summary.write_text(summary.read_text(encoding="utf-8").replace(build.name, new.name),
                                encoding="utf-8", newline="\n")
         build.stage.rename(new.stage)
         print(f"model_build: build number {build.name} was taken while this build ran; it is kept as {new.name}",

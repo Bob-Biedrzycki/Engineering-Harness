@@ -261,7 +261,9 @@ class Build:
     def landed(self, name: str) -> Path:
         """Where the build's file `name` is kept once the build is finished."""
         kind = name[len(self.doc_id):].lstrip("-") if name.startswith(self.doc_id) else name
-        folder = next((self.working / f for stem, f in BUILD_LANDING if kind.startswith(stem)), self.home)
+        if kind.startswith(self.name):           # a name already landed (<DOC-ID>-<build>-spool-list.csv)
+            kind = kind[len(self.name):].lstrip("-")
+        folder =next((self.working / f for stem, f in BUILD_LANDING if kind.startswith(stem)), self.home)
         return folder / build_series(self.name) / self.landed_name(name)
 
     def __truediv__(self, name) -> Path:
@@ -289,7 +291,8 @@ class Build:
         """Where to look, for a message: the staging folder, or the model's rev<X> folder and the build's prefix."""
         if self.stage is not None:
             return rel(self.stage) if REPO in Path(self.stage).resolve().parents else str(self.stage)
-        return f"{rel(self.home / build_series(self.name))}/{self.doc_id}-{self.name}*"
+        d = self.home / build_series(self.name)
+        return f"{rel(d) if REPO in d.resolve().parents else d.as_posix()}/{self.doc_id}-{self.name}*"
 
     def __str__(self) -> str:
         return str(self.stage) if self.stage is not None else self.name
@@ -451,7 +454,7 @@ if not HAS_PROJECT:
 # model_file.py and the model checks take --model-id <ID> and --config <CFG>, or the environment variables
 # CPME_MODEL_ID / CPME_MODEL_CONFIG. This module takes both flags out of sys.argv when it is imported and puts them in
 # the environment, so every script accepts them and every check a script starts inherits them. An ID with a folder
-# in the job-level models folder (JOB_MODELS, the typicals folder's 03_Working_Design/CAD/01_Master_Assembly/: models
+# in the job-level models folder (JOB_MODELS, the typicals folder's 03_Working_Design/CAD/<MODEL_FOLDER>/: models
 # that serve every project in the job) is a
 # job-level model; its configuration CFG (default B) is a document of its own, <MODEL-ID>-<CFG>, with its own
 # letters. For a job-level model the names below are redirected (<typical> = TYPICAL, the job/Typical-* folder):
@@ -543,11 +546,13 @@ def build_at(arg) -> Build:
 
 def current_build() -> Build:
     """The full build the model tools read (SKID_BUILD): the one named in CPME_BUILD_DIR (set by model_iterate.py for
-    the steps of the build it is running: its staging folder), else the latest rev<X>-full-<nnn>. With no full build
-    yet the build is called `none` and holds nothing, so a reader reports that there is nothing to read."""
+    the steps of the build it is running: its staging folder), else the latest kept rev<X>-full-<nnn>. A full build
+    another session is still writing, or one that stopped part-way and is still staged, is never the answer: it is
+    not finished. With no full build yet the build is called `none` and holds nothing, so a reader reports that
+    there is nothing to read."""
     if os.environ.get("CPME_BUILD_DIR"):
         return build_at(os.environ["CPME_BUILD_DIR"])
-    full = build_names(MODEL_DOC_ID, MODEL_HOME, BUILD_STAGE, "full")
+    full = build_names(MODEL_DOC_ID, MODEL_HOME, None, "full")
     return build(full[-1]) if full else Build("none", MODEL_DOC_ID, BUILD_WORKING, MODEL_HOME)
 
 
