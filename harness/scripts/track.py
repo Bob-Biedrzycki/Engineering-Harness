@@ -814,8 +814,6 @@ def folder_refusals(paths: list[str], register_text: str | None, root: Path | No
         rows = fl.read_register(register_text)
     except fl.RegisterError as e:
         die(f"the folder register cannot be read: {e}")
-    # a path that is gone from the checkout is a removal (a retired folder being cleared): it adds nothing to a folder
-    paths = [p for p in paths if (root / norm_rel(p)).exists()]
     bad = fl.unnamed_for_paths(root, paths, fl.Namer(root, rows))
     return [NEW_FOLDER_REFUSAL.format(path=p) + f" (unnamed folder: {d}/)" for p, d in bad]
 
