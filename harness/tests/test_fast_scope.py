@@ -273,7 +273,7 @@ class BuildLock(unittest.TestCase):
         sys.path.insert(0, str(rp.SCRIPTS))
         import model_iterate as mi
         with tempfile.TemporaryDirectory() as d:
-            builds = Path(d) / "Builds"
+            builds = Path(d) / "build-stage"
             lock, why = mi.take_build_lock(builds, "first request")
             self.assertEqual((lock, why), (builds / mi.LOCK_NAME, ""))
             second, why = mi.take_build_lock(builds, "second request")
@@ -318,7 +318,7 @@ class FastBuild(unittest.TestCase):
         with mock.patch.object(mi, "Step", FakeStep), \
                 mock.patch("subprocess.Popen", side_effect=AssertionError("no subprocess may start")), \
                 mock.patch.object(mi.mb, "last_revision", return_value="C"), \
-                mock.patch.object(mi.mb, "new_build_dir", return_value=out), \
+                mock.patch.object(mi.mb, "new_build", return_value=mi.rp.Build(out.name, "DOC", Path(tmp.name), Path(tmp.name), out)), \
                 mock.patch.object(mi.mb, "newest_source", return_value=(0.0, Path(tmp.name) / "src.py")), \
                 mock.patch.object(mi.mb, "next_letter", return_value="D"), \
                 mock.patch.object(mi.mb, "JOB_LEVEL", False), \
@@ -340,7 +340,7 @@ class FastBuild(unittest.TestCase):
         self.assertEqual(sorted(started), ["envelope", "glb", "interference", "lists", "materials"])
         start.assert_not_called()
         self.assertNotIn("check P&ID", text)
-        self.assertNotIn("drawings", logged[0][4])
+        self.assertNotIn("drawings", logged[0][3])
         self.assertTrue((out / pf.CARRIED_NAME).is_file())
         self.assertEqual(len(finished["open_items"]), len(CARRIED))   # every item still reaches iterate-summary.json
         tail = text.rstrip("\n").split("\n")
@@ -356,9 +356,53 @@ class FastBuild(unittest.TestCase):
         start.assert_called_once()
         self.assertEqual(start.call_args[0][0], out)
         self.assertIn("check P&ID", text)
-        self.assertIn("drawings PASS", logged[0][4])
+        self.assertIn("drawings PASS", logged[0][3])
         self.assertIn("P&ID", finished["drawings"])
         self.assertEqual("\n".join(text.rstrip("\n").split("\n")[-4:]), FOOTER)
+
+
+@unittest.skipUnless(rp.HAS_PROJECT, "no project yet (model_iterate.py names the project's folders on import)")
+class FinishRecordsKeptLogs(unittest.TestCase):
+    """A build's summary names every log where it is kept (logs/ inside the build's own folder), never in the
+    staging folder, which is gone once the build is kept (Bob, chat, 2026-12-08: every build in its own folder)."""
+
+    def test_step_drawing_and_open_item_logs_are_the_kept_ones(self):
+        import model_iterate as mi
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        working, home = root / "03_Working_Design", root / "03_Working_Design" / "CAD" / "01_Model"
+        stage = root / "_work" / "build-stage" / "revC-fast-001"
+        (stage / "logs").mkdir(parents=True)
+        for n in ("lists.log", "drawing-pid.log"):
+            (stage / "logs" / n).write_text("x", encoding="utf-8")
+        (stage / "bom-model.csv").write_text("x", encoding="utf-8")
+        staged_log = (stage / "logs" / "drawing-pid.log").as_posix()
+        results = {"lists": {"exit": 0, "summary": "ok", "seconds": 0.0, "log": str(stage / "logs" / "lists.log")}}
+        items = [{"key": "drawing:P&ID", "text": f"P&ID does not draw (generator log {staged_log})", "hard": True}]
+        drawings = {"P&ID": {"summary": "error", "clouds": 0, "log": staged_log}}
+        with mock.patch.object(mi.rp, "MODEL_DOC_ID", "DOC"), mock.patch.object(mi.rp, "BUILD_WORKING", working), \
+                mock.patch.object(mi.rp, "MODEL_HOME", home), \
+                mock.patch.object(mi.rp, "BUILD_STAGE", stage.parent), \
+                mock.patch.object(mi.mb, "DOC_ID", "DOC"), mock.patch.object(mi.mb, "JOB_LEVEL", False), \
+                mock.patch.object(mi.rp, "rel", side_effect=lambda p: Path(p).as_posix()), \
+                contextlib.redirect_stdout(io.StringIO()) as buf:
+            rc = mi.finish(results, "2026-12-08 00:00:00", 0.0, 0.0, root / "src.py", stage, items, drawings)
+        self.assertEqual(rc, 0)
+        kept = home / "revC" / "DOC-revC-fast-001"
+        self.assertFalse(stage.exists())
+        self.assertEqual(sorted(p.name for p in kept.iterdir()), ["DOC-revC-fast-001-iterate-summary.json", "logs"])
+        self.assertTrue((working / "BOM" / "01_Master_BOM" / "revC" / "DOC-revC-fast-001"
+                         / "DOC-revC-fast-001-bom-model.csv").is_file())
+        s = json.loads((kept / "DOC-revC-fast-001-iterate-summary.json").read_text(encoding="utf-8"))
+        want = (kept / "logs").as_posix()
+        self.assertEqual(s["steps"]["lists"]["log"], f"{want}/lists.log")
+        self.assertEqual(s["drawing_checks"]["P&ID"]["log"], f"{want}/drawing-pid.log")
+        self.assertEqual(s["open_items"][0]["text"], f"P&ID does not draw (generator log {want}/drawing-pid.log)")
+        self.assertNotIn("build-stage", json.dumps(s))
+        for log in (s["steps"]["lists"]["log"], s["drawing_checks"]["P&ID"]["log"]):
+            self.assertTrue(Path(log).is_file(), log)
+        self.assertIn(kept.as_posix(), buf.getvalue())  # the closing line names the build's folder
 
 
 @unittest.skipUnless(rp.HAS_PROJECT, "no project yet (model_accept.py names the project's folders on import)")
@@ -372,8 +416,9 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        fast = root / "revC-fast-001"
-        fast.mkdir()
+        # a kept build, as latest_fast_build returns it (rp.Build, not a folder: 2026-12-08, the run crashed on one)
+        fast = rp.Build("revC-fast-001", "M-1", root / "03_Working_Design", root / "03_Working_Design" / "CAD" / "01_Model")
+        (fast / "iterate-summary.json").parent.mkdir(parents=True)
         (fast / "iterate-summary.json").write_text(json.dumps(
             {"seconds": 1, "open_items": [], "drawing_checks": {"P&ID": {"clouds": 1}}}), encoding="utf-8")
         calls = []
@@ -398,7 +443,7 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
                 mock.patch.object(ma.mb, "BUILD", root / "revC-full-002"), \
                 mock.patch.object(ma.pf, "start_drawing_checks", return_value={}) as start, \
                 mock.patch.object(ma.pf, "finish_drawing_checks", return_value=(bad, {})), \
-                mock.patch.object(ma.rp, "rel", side_effect=lambda p: str(p)), \
+                mock.patch.object(ma.rp, "rel", side_effect=lambda p: str(Path(p))), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = ma.main()
         self.assertEqual(rc, 3)
@@ -407,6 +452,7 @@ class AcceptDrawsBeforeFiling(unittest.TestCase):
         self.assertFalse(any("model_file.py" in c for c in calls))
         self.assertIn("NOTHING FILED", buf.getvalue())
         self.assertIn("generator log L", buf.getvalue())
+        self.assertIn("preflight build revC-fast-001 (", buf.getvalue())
 
 
 if __name__ == "__main__":

@@ -1,16 +1,19 @@
 """model_build - what a skid-model build is made of, shared by the three tiers (CPME practice).
 
-    harness/scripts/model_iterate.py   tier 1, every build: a new numbered folder in <project>/03_Working_Design/CAD/Builds/
+    harness/scripts/model_iterate.py   tier 1, every build: a new numbered build
     harness/scripts/model_file.py      tier 2, when Bob looks at it: files a full build as the next revision
     harness/scripts/closeout.py        tier 3, once a day on Bob's word: Drive push, checks, portal, commit body
 
 One place names the build's files, the filed name of each, and the source files a build is derived from,
 so model_file can refuse a build that is older than its source (TR-03, TR-08).
 
-One build series (Bob, chat, 2026-11-12): every build, fast or full, is a new folder
-<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/ or rev<X>-full-<nnn>/, <X> the last filed revision
-it starts from, one counter per letter shared by both kinds, never overwritten, one row each in Builds/build-log.md.
-BUILD is the full build in hand: the latest one (repo_paths.current_build), or the one use_build names.
+One build series (Bob, chat, 2026-11-12): every build, fast or full, has a number that is never reused,
+rev<X>-fast-<nnn> or rev<X>-full-<nnn>, <X> the last filed revision it starts from, one counter per letter shared by
+both kinds, one row each in the model's build-log.md. A build is written in a staging folder (rp.BUILD_STAGE) and,
+when it is finished, each file is kept in the template folder for its kind (land; rp.BUILD_LANDING; Bob, chat,
+2026-12-08): the model with the model, the BOM in BOM/, the spool list in CAD/04_Piping, the frame cut list in
+CAD/03_Fabricated_Parts/Frame, every name carrying <DOC-ID>-<build>. BUILD is the full build in hand (an rp.Build):
+the latest one (repo_paths.current_build), or the one use_build names; BUILD / "<name>" is where its file is.
 
 The model is the project's skid model unless a job-level model is chosen (--model-id / --config, harness/lib/
 repo_paths.py). A job-level model files each configuration as its own document, DOC_ID = <MODEL-ID>-<CFG>, with its
@@ -32,8 +35,6 @@ from pathlib import Path
 import repo_paths as rp
 import components
 
-LOG_NAME = "build-log.md"            # the running list of builds, in the builds folder
-EARLIER_LOG_NAME = "fast-log.md"     # its name before 2026-11-12
 LOG_HEAD = "| Build | Time | Request | Result / note | Checks |\n|---|---|---|---|---|\n"
 
 # Takeoffs and records the build writes, in the order revisions.csv lists them (as Rev A, 2026-10-02).
@@ -55,11 +56,12 @@ if rp.HAS_MODEL:   # no model yet: the functions below that read a revisions.csv
     GLB = BUILD / f"{DOC_ID}.glb"
 
 
-def use_build(folder: Path | None = None) -> Path:
-    """Point BUILD, SUMMARY, STEP and GLB at `folder`, or at the latest full build when none is given (a script that
-    has just run model_iterate.py calls this, because these names were set when it started)."""
+def use_build(build=None) -> rp.Build:
+    """Point BUILD, SUMMARY, STEP and GLB at `build` (a Build, a build name, or the staging folder of a build still
+    being written), or at the latest full build when none is given (a script that has just run model_iterate.py
+    calls this, because these names were set when it started)."""
     global BUILD, SUMMARY, STEP, GLB
-    BUILD = Path(folder) if folder is not None else rp.current_build(rp.BUILDS)
+    BUILD = rp.build_at(build) if build is not None else rp.current_build()
     SUMMARY = BUILD / "iterate-summary.json"
     STEP = BUILD / f"{DOC_ID}.step"
     GLB = BUILD / f"{DOC_ID}.glb"
@@ -67,28 +69,31 @@ def use_build(folder: Path | None = None) -> Path:
 
 
 def series_stem(last: str | None) -> str:
-    """The folder and name prefix of the builds that start from filed revision `last` (`first` before Rev A)."""
+    """The name prefix, and the rev<X> folder, of the builds that start from filed revision `last` (`first` before
+    Rev A)."""
     return f"rev{last}" if last else "first"
 
 
-def new_build_dir(kind: str, builds: Path, last: str | None) -> Path:
-    """The next build folder, not yet made: `builds`/<stem>/<stem>-<kind>-<nnn>, <nnn> one more than the highest
-    number of either kind for that letter (001 again after each filing). kind is "fast" or "full"."""
+def new_build(kind: str, last: str | None) -> rp.Build:
+    """The next build, not yet made, with the staging folder it is written in: <stem>-<kind>-<nnn>, <nnn> one more
+    than the highest number of either kind for that letter (001 again after each filing). kind is "fast" or "full"."""
     stem = series_stem(last)
-    nums = [k[2] for k in (rp.build_key(p.name) for p in (builds / stem).glob(f"{stem}-*") if p.is_dir()) if k]
-    return builds / stem / f"{stem}-{kind}-{max(nums, default=0) + 1:03d}"
+    nums = [rp.build_key(n)[2] for n in rp.build_names(DOC_ID, rp.MODEL_HOME, rp.BUILD_STAGE)
+            if n.startswith(stem + "-")]
+    name = f"{stem}-{kind}-{max(nums, default=0) + 1:03d}"
+    return rp.Build(name, DOC_ID, rp.BUILD_WORKING, rp.MODEL_HOME, rp.BUILD_STAGE / name)
 
 
-def find_build(name: str, builds: Path) -> Path | None:
-    """The build folder called `name` (rev<X>-full-<nnn>) under `builds`, or None."""
-    hits = [p for p in builds.glob(f"*/{name}") if p.is_dir() and rp.build_key(p.name)]
-    return hits[0] if hits else None
+def find_build(name: str) -> rp.Build | None:
+    """The build called `name` (rev<X>-full-<nnn>), or None when nothing of it is kept."""
+    b = rp.build(name) if rp.build_key(name) else None
+    return b if b is not None and b.exists() else None
 
 
-def log_row(builds: Path, build: str, request: str, change: str, checks: str) -> None:
-    """One row in `builds`/build-log.md under today's heading (Bob, 2026-10-10: "start to keep a running list in the
-    fast folder for each revision."; every build since 2026-11-12)."""
-    log = builds / LOG_NAME
+def log_row(build: str, request: str, change: str, checks: str, log: Path | None = None) -> None:
+    """One row in the model's build-log.md (rp.BUILD_LOG) under today's heading (Bob, 2026-10-10: "start to keep a
+    running list in the fast folder for each revision."; every build since 2026-11-12)."""
+    log = log or rp.BUILD_LOG
     cell = lambda s: (s or "").replace("|", "/").replace("\r", " ").replace("\n", " ").strip()  # noqa: E731
     text = log.read_text(encoding="utf-8") if log.exists() else "# Builds: running list\n"
     day = dt.date.today().isoformat()
@@ -101,46 +106,68 @@ def log_row(builds: Path, build: str, request: str, change: str, checks: str) ->
         f.write(add if text.endswith("\n") else "\n" + add)
 
 
-def adopt_earlier_layout(builds_root: Path, earlier_fast_root: Path, builds: Path, earlier_build: Path,
-                         last: str | None) -> list[str]:
-    """Once per checkout, bring the layout used before 2026-11-12 into the one series, and say what moved:
-    the fast builds folder is renamed to `builds_root`, its fast-log.md to build-log.md, and the one full build that
-    used to be overwritten (`earlier_build`, when it holds an iterate-summary.json) becomes the next numbered full
-    build. Nothing is copied or deleted; a move that cannot be made is reported and left."""
-    done = []
-    if earlier_fast_root.is_dir() and not builds_root.exists():
-        earlier_fast_root.rename(builds_root)
-        done.append(f"{earlier_fast_root.name}/ is now {builds_root.name}/")
-    elif earlier_fast_root.is_dir():
-        done.append(f"NOT MOVED: both {earlier_fast_root} and {builds_root} exist")
-    old_log, log = builds / EARLIER_LOG_NAME, builds / LOG_NAME
-    if old_log.is_file() and not log.exists():
-        old_log.rename(log)
-        done.append(f"{EARLIER_LOG_NAME} is now {LOG_NAME}")
-    if (earlier_build / "iterate-summary.json").is_file():
-        dst = new_build_dir("full", builds, last)
+def _read_only(p: Path) -> None:
+    for f in ([p] if p.is_file() else [q for q in p.rglob("*") if q.is_file()]):
+        os.chmod(f, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
+
+
+def land(build: rp.Build) -> rp.Build:
+    """File a finished build's working files where they belong (rp.BUILD_LANDING): every file in the staging folder
+    is moved to the template folder for its kind, into the build's own folder rev<X>/<DOC-ID>-<build>/, named
+    <DOC-ID>-<build>-<name> (the step logs as that folder's logs/), and made read-only, so nothing run later can
+    change a build that is kept. Nothing is overwritten: a name already there stops the run before anything moves.
+    The staging folder is removed. Returns the build as kept."""
+    if build.stage is None:
+        return build
+    kept = rp.Build(build.name, build.doc_id, build.working, build.home)
+    moves = [(p, kept.landed(p.name)) for p in sorted(build.stage.iterdir())]
+    taken = [d for _, d in moves if d.exists()]
+    if taken:
+        raise RuntimeError(f"build {build.name}: already kept, never overwritten: " + ", ".join(map(str, taken)))
+    for src, dst in moves:
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(earlier_build), str(dst))
-        log_row(builds, dst.name, "(none: the full build as it stood before every build was numbered)",
-                f"moved from {earlier_build.parent.name}/{earlier_build.name}, nothing rebuilt", "as in its iterate-summary.json")
-        done.append(f"the earlier full build is now {dst.name}")
-    return done
+        shutil.move(str(src), str(dst))
+        _read_only(dst)
+    build.stage.rmdir()
+    return kept
 
 
-def lock_build(folder: Path) -> None:
-    """Make every file of a finished build read-only, so nothing run later (an export script started by hand writes
-    into the latest full build) can change a build that is kept: it fails instead. Folders stay writable."""
-    for p in folder.rglob("*"):
-        if p.is_file():
-            os.chmod(p, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
+def keep_build(build: rp.Build) -> rp.Build:
+    """land, for the tools: when the build's number was taken while it was being written (two sessions started a
+    build in the same moment), the staged build takes the next free number first, so it is kept and nothing is
+    overwritten. Files that carry the build's name (the fast GLB), the summary's `build` and log paths, and the
+    heading of the notes carried to acceptance are renamed with it."""
+    if build.stage is None:
+        return build
+    kept = rp.Build(build.name, build.doc_id, build.working, build.home)
+    if any(d.exists() for d in kept.folders()) or any(kept.landed(p.name).exists() for p in build.stage.iterdir()):
+        kind = "fast" if "-fast-" in build.name else "full"
+        stem = rp.build_series(build.name)
+        new = new_build(kind, None if stem == "first" else stem[3:])
+        for p in list(build.stage.iterdir()):
+            if build.name in p.name:
+                p.rename(p.with_name(p.name.replace(build.name, new.name)))
+        for named in ("iterate-summary.json", "carried-to-acceptance.md"):
+            # the build's name wherever these hold it: the summary's `build` and each step's kept log path, and the
+            # heading of the notes carried to acceptance
+            f = build.stage / named
+            if f.is_file():
+                f.write_text(f.read_text(encoding="utf-8").replace(build.name, new.name),
+                             encoding="utf-8", newline="\n")
+        build.stage.rename(new.stage)
+        print(f"model_build: build number {build.name} was taken while this build ran; it is kept as {new.name}",
+              flush=True)
+        build = rp.build_at(new.stage)
+    return land(build)
 
 
-def zip_earlier_steps(builds: Path, keep: Path) -> list[str]:
-    """Zip the STEP of every full build under `builds` except `keep` (<name>.step becomes <name>.step.zip beside it),
-    so only the build in hand holds an unzipped STEP (about a tenth of the size). Returns the builds zipped."""
+def zip_earlier_steps(keep: rp.Build) -> list[str]:
+    """Zip the STEP of every kept full build except `keep` (<name>.step becomes <name>.step.zip beside it), so only
+    the build in hand holds an unzipped STEP (about a tenth of the size). Returns the builds zipped."""
     done = []
-    for step in sorted(builds.glob("*/*-full-[0-9][0-9][0-9]/*.step")):
-        if step.parent == keep or not rp.build_key(step.parent.name):
+    for b in rp.builds("full"):
+        step = b / f"{DOC_ID}.step"
+        if b.name == keep.name or b.stage is not None or not step.is_file():
             continue
         dst = step.with_name(step.name + ".zip")
         part = dst.with_name(dst.name + ".partial")
@@ -151,9 +178,9 @@ def zip_earlier_steps(builds: Path, keep: Path) -> list[str]:
             shutil.copyfileobj(fin, fout, 1 << 22)
         part.replace(dst)
         os.chmod(dst, stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
-        os.chmod(step, stat.S_IWRITE | stat.S_IREAD)   # a finished build's files are read-only (lock_build)
+        os.chmod(step, stat.S_IWRITE | stat.S_IREAD)   # a kept build's files are read-only (land)
         step.unlink()
-        done.append(step.parent.name)
+        done.append(b.name)
     return done
 
 
@@ -162,9 +189,9 @@ def filed_name(build_name: str, rev: str) -> str:
     revision's own folder (rp.rev_folder) and its subfolder (rp.model_subfolder: Takeoffs, Reports, Views), the STEP
     in a zip, every name carrying the revision."""
     stem = rp.rev_folder(DOC_ID, rev)
-    if build_name == STEP.name:
+    if build_name == f"{DOC_ID}.step":
         name = f"{stem}.step.zip"
-    elif build_name == GLB.name:
+    elif build_name == f"{DOC_ID}.glb":
         name = f"{stem}.glb"
     else:
         name = f"{stem}-{build_name}"
@@ -183,9 +210,14 @@ def view_files() -> list[Path]:
     return [BUILD / n for _, n in VIEWS] if JOB_LEVEL else []
 
 
+def build_file_names() -> list[str]:
+    """The plain name (as the model writes it) of every build file a revision files, STEP and GLB first."""
+    return [f"{DOC_ID}.step", f"{DOC_ID}.glb"] + TAKEOFFS + ([n for _, n in VIEWS] if JOB_LEVEL else [])
+
+
 def build_files() -> list[Path]:
-    """Every work-build file a revision files, STEP and GLB first."""
-    return [STEP, GLB] + [BUILD / n for n in TAKEOFFS] + view_files()
+    """Every build file a revision files, where the build in hand keeps it, STEP and GLB first."""
+    return [BUILD / n for n in build_file_names()]
 
 
 def canonical_config() -> tuple[str | None, str]:

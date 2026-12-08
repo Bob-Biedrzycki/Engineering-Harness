@@ -26,6 +26,8 @@ from pathlib import Path
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "CLAUDE.md").exists())
 TEMPLATE = REPO / "harness" / "templates" / "project-folder"
+sys.path.insert(0, str(REPO / "harness" / "lib"))
+from repo_paths import MODEL_FOLDER, MODEL_FOLDER_DEFAULT  # noqa: E402  (the job's name for CAD folder 01)
 NAME = re.compile(r"^Project-(?P<number>\d+-\d+)-(?P<type>[A-Z]+)-(?P<version>\d{3})$")
 
 
@@ -72,6 +74,10 @@ def main() -> int:
         print(f"REFUSED: template missing at {TEMPLATE}", file=sys.stderr)
         return 2
     shutil.copytree(TEMPLATE, dst)
+    # folder 01 of CAD takes the job's name for it (job/job.yaml `model_folder`; the template's name fits any group)
+    if MODEL_FOLDER != MODEL_FOLDER_DEFAULT:
+        cad = dst / "03_Working_Design" / "CAD"
+        (cad / MODEL_FOLDER_DEFAULT).rename(cad / MODEL_FOLDER)
     (dst / "project.yaml").write_text(project_yaml(m), encoding="utf-8")
     n = sum(1 for p in dst.rglob("*") if p.is_dir())
     print(f"created {dst} ({n} folders); next: fill project.yaml (skill job-bootstrap)")

@@ -249,7 +249,7 @@ job/
                          install practice, src); large files in the Drive store
   Typical-<ID prefix>/   The job's typicals (typical P&IDs, typical models, their GA drawings), laid out like a
                          project with only the folders they use (Bob, chat, 2026-11-09): 03_Working_Design/
-                         (CAD/01_Master_Assembly model source and shared library, CAD/06_Drawings/Generators,
+                         (CAD/<MODEL-FOLDER> model source and shared library, CAD/06_Drawings/Generators,
                          CAD/09_Presentation, PID/02_Tag_Lists), 06_Issued_Revisions/ (Drawings/, Models/),
                          _work/; README_Project_Guide.md there; rp.TYPICAL and the rp.JOB_* names
   Project-<code>-<TYPE>-<nnn>/   One folder per project, from harness/templates/project-folder/
@@ -265,12 +265,15 @@ job/
                          open rule questions, P&ID revision requests)
     02_Engineering/      Calculations: thermal, hydraulics and pumps, exchanger, tanks
                          (tank-modifications.md), structural (frame-calc/), and the rest of 01..12
-    03_Working_Design/   CAD/01_Master_Assembly/<MODEL-ID>/ (build123d source), 05_Purchased_Components/
+    03_Working_Design/   CAD/<MODEL-FOLDER>/<MODEL-ID>/ (build123d source; <MODEL-FOLDER> is the template's
+                         01_Master_Assembly under the job's own name, job/job.yaml), 05_Purchased_Components/
                          (project-only components), 06_Drawings/Generators/, 09_Presentation/;
-                         CAD/Builds/ (every model build, numbered, gitignored); PID/02_Tag_Lists/ (the six
+                         a model build's files, each in the folder for its kind under rev<X>/<DOC-ID>-<build>/ (gitignored;
+                         "Work cycle"); PID/02_Tag_Lists/ (the six
                          P&ID lists, CSV);
-                         PID/Fast_Edits/ (gitignored, pid-fast-edit); BOM/; Electrical_Controls/
-                         (placeholder for the other teams); Fast_Edits/ (gitignored drawing fast edits and previews)
+                         PID/01_Native/ (P&ID fast edits, gitignored, pid-fast-edit); BOM/; Electrical_Controls/
+                         (placeholder for the other teams); CAD/06_Drawings/<kind>/rev<X>/ (gitignored drawing
+                         fast edits, beside the generators)
     04_Vendor_Data/      Supplier documents and CAD, <category>/<tag>/ (Drive store)
     05_Reviews_Changes/  Internal, customer and vendor reviews, change requests, approvals
     06_Issued_Revisions/ Drawings/<DOC-ID>/ and Models/<MODEL-ID>/, one <ID>-rev<X>/ folder per handed-off revision,
@@ -335,8 +338,8 @@ never hand-edited.
 | 1. P&ID data | process-engineer | Current P&ID revision in `<project>/06_Issued_Revisions/Drawings/<PID-DOC-ID>/` | `<project>/03_Working_Design/PID/02_Tag_Lists/` line, equipment, valve, instrument, tie-in and motor-load lists; `pid-questions.md` | `pid-digitize` |
 | 2. P&ID revision | process-engineer (content), cad-design-engineer (generation, `<project>/03_Working_Design/CAD/06_Drawings/Generators/`) | Previous revision, `<project>/00_Project_Admin/05_Decision_Log/`, revision requests | New revision DWG + PDF filed in `<project>/06_Issued_Revisions/Drawings/`, with revision block row and clouds (TR-06..08) | `drawing-revise` |
 | 3. Equipment (forced) | process-engineer | `equipment-list.csv` as specified, `job/components/component-register.csv` | `<project>/01_Design_Basis/06_Assumptions_Open_Items/equipment-concerns.md` only. No sizing, no re-selection (TR-02). | `component-add` (STEPs only) |
-| 4a. Skid layout | cad-design-engineer | Step 1 lists, `<project>/03_Working_Design/CAD/05_Purchased_Components/`, `harness/design-rules/*.yaml`, `job/design-rules/*.yaml` and `<project>/01_Design_Basis/05_Standards_Specifications/Design_Rules/*.yaml`, `<project>/02_Engineering/05_Tank_Sizing/tank-modifications.md` (only if the project has a tank) | `<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/` source, builds in `<project>/03_Working_Design/CAD/Builds/`, layout options, general arrangement drawing | `skid-layout` |
-| 4b. Pipe routing | cad-design-engineer | `line-list.csv`, step 4a output | `<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/piping/<line>/`, spool list, weld map; piping split into separate bodies at every weld (TR-24) | `pipe-route` |
+| 4a. Skid layout | cad-design-engineer | Step 1 lists, `<project>/03_Working_Design/CAD/05_Purchased_Components/`, `harness/design-rules/*.yaml`, `job/design-rules/*.yaml` and `<project>/01_Design_Basis/05_Standards_Specifications/Design_Rules/*.yaml`, `<project>/02_Engineering/05_Tank_Sizing/tank-modifications.md` (only if the project has a tank) | `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/` source, builds kept by kind under `<project>/03_Working_Design/` ("Work cycle"), layout options, general arrangement drawing | `skid-layout` |
+| 4b. Pipe routing | cad-design-engineer | `line-list.csv`, step 4a output | `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/piping/<line>/`, spool list, weld map; piping split into separate bodies at every weld (TR-24) | `pipe-route` |
 | 4c. Takeoffs | cad-design-engineer | Step 4b model | Full BOM (TR-16), laser-cut-ready cut lists (TR-14), clamp, flange and gasket schedule | `model-iterate`, `model-file` |
 | Review | mechanical-piping, controls, electrical, engineering-manager | Outputs of 4a-4c | Findings against the rules and the TR register | `gate-package` |
 
@@ -365,7 +368,7 @@ file) are in the skill `.claude/skills/drawing-revise`; the rules are below.
 - **P&ID fast edits** (Bob, 2026-10-11; skill `pid-fast-edit`): `model-to-pid.py
   --fast` (run from the working copy in that folder's `src/`) writes a DXF + PDF
   working copy `<PID-DOC-ID>-rev<X>-fast-<nnn>` into its own folder under
-  `<project>/03_Working_Design/PID/Fast_Edits/` (gitignored, never overwritten, logged in its
+  `<project>/03_Working_Design/PID/01_Native/rev<X>/` (gitignored, never overwritten, logged in `01_Native`'s
   `fast-log.md`). Like `--preview`, it is not a filed revision. A fast edit's changes
   are held in that folder's `fast-changes.yaml` and no project file is edited until
   Bob says to convert it.
@@ -377,17 +380,23 @@ file) are in the skill `.claude/skills/drawing-revise`; the rules are below.
   `edit <typical|project> <SET> [<SET> ...] --request "<words>"` (or `--all`) redraws every sheet the edit changed
   as its next sheet version (still built from the whole drawing in memory), with a revision cloud round what changed
   since that sheet's previous version and the version's FAST number in the delta, puts those pages into the drawing's
-  set so that `Fast_Drawings/<DOC-ID>/` holds only its latest set PDF (no sheet is kept as a file; the sheet records
+  set so that `CAD/06_Drawings/<kind>/rev<X>/<DOC-ID>/` holds only its latest set PDF (no sheet is kept as a file; the sheet records
   are out of sight in `<level>/_work/plan-set-sheets/`; Bob, chat, 2026-11-18: "just the latest version of each
   individual plan set in the fast drawings folder"), and writes
-  `<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf` with the changed sheets listed on its index page and a row
-  in that folder's `edit-log.md`. It writes the plan set or says `PLAN SET NOT WRITTEN`; nothing is left part-way.
+  `CAD/06_Drawings/Assembly_Installation/rev<X>/<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf` with the changed sheets listed on its
+  index page and a row in that folder's `edit-log.md`. `rev<X>` is the model revision the output was drawn from: the
+  scripts read it from the model pin and sort every output themselves, and nobody picks or moves a folder by hand
+  (Bob, chat, 2026-12-08: "organize ... Fast_Drawings by the Rev model that they were produced from"; "The scripts
+  that generate them should do it automatically"). `<kind>` is the template's folder for that drawing, also chosen by
+  the scripts (`rp.fast_drawings`): `General_Arrangement`, `Frame` (frame and pipe supports), `Tanks`, `Piping_Spools`
+  (spools and piping arrangement), `Assembly_Installation` (standard details and the full plan set) (Bob, chat,
+  2026-12-08: the drawings land in `06_Drawings`, not in a folder of their own). It writes the plan set or says `PLAN SET NOT WRITTEN`; nothing is left part-way.
   The single-sheet commands (`sheet`, `changed`, `set`, `combine`, `status`) are kept for a look at one piece. The whole
   drawing in one go is still there (a generator with `--fast --target typical|project --request "<words>"`, Bob,
-  chat, 2026-11-16, into `<DOC-ID>-<base>-fast-<nnn>/`, logged in `Fast_Drawings/fast-log.md`). All of it is
+  chat, 2026-11-16, into `rev<X>/<DOC-ID>/<DOC-ID>-<base>-fast-<nnn>/`, logged in `06_Drawings/fast-log.md`). All of it is
   gitignored, never overwritten and checked against DRF-FACE-001 on the way out; like `--preview` and a P&ID fast
   edit, none of it is a filed revision. Filing is the whole drawing, `drawing-revise`, on Bob's word, explained first.
-- `--preview` writes to `<project>/03_Working_Design/Fast_Edits/preview/` (gitignored) for the agent's own
+- `--preview` writes to `<level>/_work/preview/` (gitignored) for the agent's own
   check only. A preview is never shown, sent or described as a revision.
 - **One folder per revision** (Bob, chat, 2026-10-30: "Everything like for
   them should be in a folder for each rev."). A document folder under
@@ -474,7 +483,7 @@ OVERWRITE DESIGNS. THEY MUST BE LABELED AS REVISIONS.")
   the next letter, filed when Bob accepts it ("Work cycle"); until then it is a
   numbered fast build. The filing scripts check that the next revision's folder does
   not exist yet, and stop if it does.
-- The build folders (`<project>/03_Working_Design/CAD/Builds/`) and `<project>/_work/` are
+- A build's files (kept by kind under `rev<X>/<DOC-ID>-<build>/`, "Work cycle") and `<project>/_work/` are
   working copies. Bob looks at fast builds as working copies, and each is named as one
   ("working copy only, not filed"); a working copy is never called the design or sent
   out. Builds are numbered and never overwritten, so looking at one needs no filing
@@ -633,17 +642,40 @@ Model work runs in **three tiers** (CPME practice; Bob, chat, 2026-10-02), one s
 
 | Tier | When | Script | Skill |
 |---|---|---|---|
-| 1. Iterate | every model build | `harness/scripts/model_iterate.py`: a fast build (`--fast`: takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds the STEP, pipe supports and the export GLB), into a new numbered folder under `<project>/03_Working_Design/CAD/Builds/` only | `model-iterate` |
+| 1. Iterate | every model build | `harness/scripts/model_iterate.py`: a fast build (`--fast`: takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds the STEP, pipe supports and the export GLB), as a new numbered build, each file kept in the template folder for its kind ("One build series" below) | `model-iterate` |
 | 2. Accept | Bob says he accepts, or would like to file, the fast edit as Rev <X> | `harness/scripts/model_accept.py`: preflight (lists written from the model, open items recorded as notes), full build, `model_file.py`, then the P&ID, LSD and PFD filed when changed, PRRs, pointers; no push | `model-accept` |
 | 2a. File | Bob asks to file a build outside an acceptance | `harness/scripts/model_file.py`: the latest full build (or `--build <name>`), next letter, filed read-only under `<project>/06_Issued_Revisions/Models/<MODEL-ID>/<MODEL-ID>-rev<X>/`, `revisions.csv`, pointers, no push | `model-file` |
 | 3. Close-out (optional) | only when Bob asks for a full check run: CI already runs the checks on every save | `harness/scripts/closeout.py`: all checks, list delta review, portal media and portal filing, Drive push and verify, commit body skeleton; no commit | `closeout` |
 
-**One build series** (Bob, chat, 2026-11-12). All model editing is in `<project>/03_Working_Design/CAD/`: the source in
-`01_Master_Assembly/`, and every build of it, fast or full, in `Builds/rev<X>/` as a new numbered folder
-(`rev<X>-fast-<nnn>`, `rev<X>-full-<nnn>`; `<X>` the last filed revision, one counter per letter for both kinds).
-No build overwrites another, and each has a row in `Builds/build-log.md` naming the checks that ran. A revision is
-filed from a full build, and its `revisions.csv` rows name that build. `Fast_Edits/` (named `Exports/` before 2026-11-18; Bob, chat,
-2026-11-18) holds only drawing fast edits and previews.
+**One build series, kept where the template puts each kind of file** (Bob, chat, 2026-11-12; Bob, chat, 2026-12-08:
+"Instead of using 01 Master Assembly ... and 06_Drawings, etc. Please make sure the drawings/models/and appropriate
+files will land where they should be. The folder structure is straight forward and should be used appropriately.").
+All model editing is in `<project>/03_Working_Design/`. The source is `CAD/<MODEL-FOLDER>/<MODEL-ID>/`. A build is
+numbered `rev<X>-fast-<nnn>` or `rev<X>-full-<nnn>` (`<X>` the last filed revision, one counter per letter for both
+kinds). `model_iterate.py` writes it in `<project>/_work/build-stage/` and then keeps every file read-only in the
+template folder for its kind, under `rev<X>/`, inside the build's own folder `<DOC-ID>-<build>/`, named
+`<DOC-ID>-<build>-<name>` (`rp.BUILD_LANDING`; `mb.land`). Nothing of a build is loose in a `rev<X>/` folder: each
+holds one folder per build (Bob, chat, 2026-12-08: "keep everything in folders. It's crazy that folders were made and
+used for some things, but not everything."), and the step logs are `logs/` inside the model's build folder:
+
+| Kind of file | Kept in (under `03_Working_Design/`) |
+|---|---|
+| The model (GLB, STEP), its manifest, layout note, list delta, build summary, notes for acceptance, step logs | `CAD/<MODEL-FOLDER>/rev<X>/<DOC-ID>-<build>/` |
+| Model BOM | `BOM/01_Master_BOM/rev<X>/<DOC-ID>-<build>/` |
+| Clamp schedule, fittings by spool | `BOM/03_Piping_Valves_Fittings/rev<X>/<DOC-ID>-<build>/` |
+| Spool list, weld map, piping cut list, piping mass | `CAD/04_Piping/Spools/rev<X>/<DOC-ID>-<build>/` |
+| Routing report | `CAD/04_Piping/Routes/rev<X>/<DOC-ID>-<build>/` |
+| Pipe support calc | `CAD/04_Piping/Supports/rev<X>/<DOC-ID>-<build>/` |
+| Frame cut list, frame weld map | `CAD/03_Fabricated_Parts/Frame/rev<X>/<DOC-ID>-<build>/` |
+
+No build overwrites another, and each has a row in `CAD/<MODEL-FOLDER>/build-log.md` naming the checks that ran. Code
+reaches a build through `rp.build("<build>") / "<plain name>"`, `rp.builds()` and `rp.current_build()`, never by a
+typed path. A revision is filed from a full build, and its `revisions.csv` rows name that build. There is no `Builds`
+folder and no `Fast_Edits` folder: both were retired on 2026-12-08 and what they held was moved to these places, each
+move in `Registers/path-crosswalk.csv`; the builds kept loose under `rev<X>/` that morning were grouped into their
+own folders the same day, recorded the same way. `<MODEL-FOLDER>` is the template's `CAD/01_Master_Assembly` under the job's own
+name for its design group (`model_folder` in `job/job.yaml`, `rp.MODEL_FOLDER`; Bob, chat, 2026-12-08: "at the company
+level 01 should apply to whatever the design group is").
 
 **A model fast edit is the model only** (Bob, chat, 2026-11-23: "Planset updates should not be of concern or worry
 when making model edits. When the model is accepted, thats when the plans should be updated"; the line diagram

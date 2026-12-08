@@ -94,7 +94,7 @@ def save_state(path: Path, state: dict) -> None:
 def fast_log_rows(base: str) -> list[dict]:
     """The build-log rows of the builds since the last revision was filed (Build rev<base>-fast-nnn or -full-nnn,
     logged after the filing time in revisions.csv: rows of a letter filed more than once that day are left out)."""
-    log = rp.BUILDS / mb.LOG_NAME
+    log = rp.BUILD_LOG
     if not log.is_file():
         return []
     filed = mb.filed_rows()
@@ -116,7 +116,7 @@ def description(letter: str, base: str, state: dict, known: list[dict]) -> str:
              f"Bob, chat, {dt.date.today().isoformat()}: {words}."]
     rows = fast_log_rows(base)
     if rows:
-        parts.append("Builds (<project>/03_Working_Design/CAD/Builds/build-log.md): " + " ".join(
+        parts.append(f"Builds ({rp.rel(rp.BUILD_LOG)}): " + " ".join(
             f"{r['build']} ({r['request'][:200]}): {r['result'][:400]}" for r in rows))
     if state.get("list_changes"):
         parts.append("Lists updated from the model (harness/lib/list_from_model.py): "
@@ -127,9 +127,8 @@ def description(letter: str, base: str, state: dict, known: list[dict]) -> str:
     return " ".join(parts)
 
 
-def latest_fast_build(base: str) -> Path | None:
-    d = rp.BUILDS / f"rev{base}"
-    builds = sorted((p for p in d.glob(f"rev{base}-fast-[0-9][0-9][0-9]") if p.is_dir()), key=lambda p: p.name)
+def latest_fast_build(base: str) -> rp.Build | None:
+    builds = [b for b in rp.builds("fast") if b.name.startswith(f"rev{base}-")]
     return builds[-1] if builds else None
 
 
@@ -253,7 +252,7 @@ def main() -> int:
     rc, _ = run([PY, rp.SCRIPTS / "model_iterate.py", *PREFLIGHT_FLAGS], echo=False)
     fast = latest_fast_build(base)
     if fast is None or not (fast / "iterate-summary.json").is_file():
-        print("model_accept: STOPPED - the preflight build did not run (see <project>/03_Working_Design/CAD/Builds)", flush=True)
+        print("model_accept: STOPPED - the preflight build did not run (see the build log beside the model)", flush=True)
         return 3
     list_changes = []
     if not a.preflight_only and not box:
@@ -273,7 +272,7 @@ def main() -> int:
         # the drawings are part of the preflight; a build that did not draw them is not a preflight
         items.append(pf.item("drawing:preflight", f"the preflight build {fast.name} drew no drawing (model_iterate.py "
                                                   f"{' '.join(PREFLIGHT_FLAGS)}); see {rp.rel(fast / 'logs')}", True))
-    print(f"    preflight build {rp.rel(fast)}: {'PASS' if rc == 0 else 'FAIL'} in {summ['seconds']:.0f} s")
+    print(f"    preflight build {fast.name} ({fast.where()}): {'PASS' if rc == 0 else 'FAIL'} in {summ['seconds']:.0f} s")
     for name, d in summ.get("drawing_checks", {}).items():
         print(f"    {name}: {d['clouds']} content cloud(s) against its last filed sheet")
     if a.preflight_only:
@@ -379,7 +378,7 @@ def main() -> int:
     rc, _ = (0, "") if box else run([PY, rp.SCRIPTS / "drive_store.py", "pointers"])
     if rc != 0:
         failed.append("drive_store.py pointers")
-    log = box / mb.LOG_NAME if box else rp.BUILDS / mb.LOG_NAME
+    log = box / rp.BUILD_LOG.name if box else rp.BUILD_LOG
     with open(log, "a", encoding="utf-8", newline="\n") as f:
         f.write(f"| (accepted) | {dt.datetime.now():%H:%M} | Bob: {' / '.join(state['bob'])[:300].replace('|', '/')} | "
                 f"{'; '.join(f'{k} {v}' for k, v in filed.items())} filed by model_accept.py | "

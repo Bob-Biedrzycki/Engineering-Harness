@@ -5,7 +5,7 @@ Run it when Bob is to look at the model: a design shown or handed off is filed f
 <project>/_work/ (TR-08; Bob, 2026-09-24: "YOU ARE NO LONGER TO OVERWRITE DESIGNS. THEY MUST BE LABELED AS REVISIONS.").
 
 What it does, in order (it stops at the first refusal and writes nothing):
-    1. reads the iterate-summary.json of the latest full build, <project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-full-<nnn>/
+    1. reads the iterate-summary.json of the latest full build, rev<X>-full-<nnn> (rp.current_build(); its files are kept by kind under rev<X>/)
        (written by model_iterate.py), or of the one --build names (Bob, chat, 2026-11-12: one numbered build series;
        a revision is filed from a named build, and each revisions.csv row's source gives its folder); refuses if the
        build is incomplete, a check failed (unless --failing-ok "<reason>", recorded in the description), or
@@ -144,9 +144,9 @@ def main() -> int:
             refuse(f"--config {rp.MODEL_CONFIG}: " + (why or f"this is configuration {name}; use --config {name}"))
 
     if a.build:
-        named = mb.find_build(a.build, rp.BUILDS)
+        named = mb.find_build(a.build)
         if named is None or "-full-" not in named.name:
-            refuse(f"--build {a.build}: no full build of that name under {rp.rel(rp.BUILDS)} (a fast build has no "
+            refuse(f"--build {a.build}: no full build of that name is kept in {rp.rel(rp.MODEL_HOME)} (a fast build has no "
                    "STEP and is never filed)")
         mb.use_build(named)
     root = (a.models_root or mb.FILED).resolve()
@@ -168,7 +168,7 @@ def main() -> int:
                f"{letter} (letters are sequential; a filed revision is never refiled, TR-08)")
     if any(r["revision"] == letter for r in mb.filed_rows(root)):
         refuse(f"Rev {letter} already has rows in {root / 'revisions.csv'} (TR-08)")
-    plan = [(p, root / mb.filed_name(p.name, letter)) for p in mb.build_files()]
+    plan = [(mb.BUILD / n, root / mb.filed_name(n, letter)) for n in mb.build_file_names()]
     folder = root / rp.rev_folder(mb.DOC_ID, letter)
     if folder.exists():
         refuse(f"Rev {letter} folder already exists, a filed design is never overwritten (TR-08): "

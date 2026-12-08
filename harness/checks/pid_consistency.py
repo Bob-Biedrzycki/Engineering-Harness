@@ -1,6 +1,6 @@
 """pid_consistency - P&ID-to-model tag and line coverage for the project's skid model.
 
-Verifies, against the routed model built by <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/skidlib (rp.SKID_MODEL; the same
+Verifies, against the routed model built by <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/skidlib (rp.SKID_MODEL; the same
 model the STEP is generated from):
   1. every tag in <project>/03_Working_Design/PID/02_Tag_Lists equipment / valve / instrument / tie-in lists
      is in the model, except the off-skid tags and lines in skidlib params.OFF_SKID (the model names them);

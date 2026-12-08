@@ -50,7 +50,7 @@ from drive_rules import BLOCK_BEGIN, BLOCK_END, POINTER_SUFFIX, excluded, rule_f
 
 REPO = rp.REPO
 CHUNK = 4 * 1024 * 1024
-SKIP_DIRS = (tuple(rp.rel(p) for p in (rp.WORK, rp.EXPORTS, rp.FAST_BUILDS, rp.PID_FAST_EDITS)) if rp.HAS_PROJECT
+SKIP_DIRS = (tuple(rp.rel(p) for p in (rp.WORK,)) if rp.HAS_PROJECT
              else ()) + ("harness/tools", ".venv", "job/_work")
 # rclone file lists: the project's working copies, or the job's while there is no project yet
 LIST_WORK = (rp.WORK if rp.HAS_PROJECT else rp.JOBS / "_work") / "drive-store"
@@ -139,7 +139,9 @@ def all_pointers() -> list[Path]:
         rel_root = Path(root).relative_to(REPO).as_posix()
         rel_root = "" if rel_root == "." else rel_root
         dirs[:] = sorted(d for d in dirs if d != ".git" and f"{rel_root}/{d}".strip("/") not in SKIP_DIRS
-                         and not drive_rules.under(f"{rel_root}/{d}".strip("/"), "job/*/_work"))
+                         and not drive_rules.under(f"{rel_root}/{d}".strip("/"), "job/*/_work")
+                         and not any(drive_rules.under(f"{rel_root}/{d}".strip("/"), w)
+                                     for w in drive_rules.WORKING_COPIES))
         out += [Path(root) / f for f in sorted(files) if f.endswith(POINTER_SUFFIX)]
     return sorted(out)
 

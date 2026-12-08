@@ -21,6 +21,18 @@ MANIFEST = (REPO / HS.MANIFEST_REL).read_text(encoding="utf-8")
 BLOCK = [drive_rules.BLOCK_BEGIN, "/job/*/04_Vendor_Data/**/*.pdf", drive_rules.BLOCK_END]
 
 
+class CoreNamesNoJob(unittest.TestCase):
+    def test_gitignore_core_names_no_project_or_typicals_folder(self):
+        # the lines outside the drive-store block are copied to the master and from it to every job (2026-12-08:
+        # two lines naming one project's folders reached the master this way); a job's own ignores go in a
+        # .gitignore inside the folder, or in its drive-store block
+        import re
+        core, _ = drive_rules.split_block((REPO / ".gitignore").read_text(encoding="utf-8"))
+        named = [ln for ln in core if not ln.lstrip().startswith("#")
+                 and re.search(r"job/(Project|Typical)-[A-Za-z0-9]", ln)]
+        self.assertEqual(named, [])
+
+
 def make_repo(root: Path, extra: dict[str, str] | None = None, block: bool = True) -> Path:
     files = {
         "CLAUDE.md": "# rules for every job\n",

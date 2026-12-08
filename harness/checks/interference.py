@@ -1,6 +1,6 @@
 """interference - piping vs frame vs equipment clashes, envelope level.
 
-Checks every pair of bodies in the routed model built by <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/skidlib
+Checks every pair of bodies in the routed model built by <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/skidlib
 (pipe pieces, valves, instruments, equipment envelopes, frame, supports,
 reservations / keep-outs). Bodies that meet by design are skipped: pieces of
 the same spool, anything that shares a clamp face or tee branch face, a

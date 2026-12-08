@@ -1,11 +1,15 @@
 """model_iterate.py - tier 1 of the three-tier pipeline: one build of the skid model, every iteration.
 
 One build series (Bob, chat, 2026-11-12: "many times it takes 30+ edits to get to the desired result"; one numbered,
-never-overwritten series in place of two build folders): every run, full or --fast, writes a new folder
-<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-full-<nnn>/ or rev<X>-fast-<nnn>/, <X> the last filed revision
+never-overwritten series in place of two build folders): every run, full or --fast, makes a new build
+rev<X>-full-<nnn> or rev<X>-fast-<nnn>, <X> the last filed revision
 the build starts from (`first` before Rev A) and <nnn> the next number for that letter, shared by both kinds (001 again
-after each filing). Every build gets a row in Builds/build-log.md saying which checks ran. A full build is what
-model_file.py files; the steps a full build starts find its folder through CPME_BUILD_DIR (repo_paths.current_build).
+after each filing). A build is not a folder (Bob, chat, 2026-12-08: the files "land where they should be" in the
+template folders): it is written in <level>/_work/build-stage/<build>/ and, when it ends, model_build.keep_build
+moves each file to the template folder for its kind under rev<X>/, named <DOC-ID>-<build>-<name>, read-only
+(repo_paths.BUILD_LANDING). Every build gets a row in the model folder's build-log.md saying which checks ran. A full
+build is what model_file.py files; the steps a build starts find its staging folder through CPME_BUILD_DIR
+(repo_paths.current_build).
 When a full build starts, the STEP of each earlier full build is zipped beside its other files. A finished build's
 files are read-only: the model's export scripts are run only by this script, and one started by hand, which would
 write into the latest full build, fails instead of changing it.
@@ -14,8 +18,8 @@ The three-tier model pipeline (Bob, chat, 2026-10-02: make
 iteration fast and close-out unattended). Skill: .claude/skills/model-iterate.
 
 Runs, in this order (independent steps in parallel):
-    1. lists        <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_lists.py      takeoffs, manifest, layout note (repo venv, harness/tools/venv)
-    2. step         <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_step_direct.py   assembly STEP (cad venv, harness/tools/venv-cad)
+    1. lists        <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_lists.py      takeoffs, manifest, layout note (repo venv, harness/tools/venv)
+    2. step         <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_step_direct.py   assembly STEP (cad venv, harness/tools/venv-cad)
        in parallel with step:
          interference   harness/checks/interference.py
          pipe_supports  harness/checks/pipe_supports.py --report <build>   pipe-support-calc.csv / .md
@@ -23,15 +27,15 @@ Runs, in this order (independent steps in parallel):
     3. after step, in parallel:
          envelope       harness/checks/envelope.py   (measures the new STEP too)
          materials      harness/checks/materials.py  (every fabricated body against the materials list)
-         glb            <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/export_glb.py
+         glb            <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/export_glb.py
     4. looks        <project>/03_Working_Design/CAD/09_Presentation/presentation_materials.py --glb <build GLB> --looks-only: one line,
                     "looks: n of m required instruments realistic; missing: ...", materials.yaml required_looks.
                     Report only: never fails the build. Not run by --fast (its GLB is not the export's).
                     With no presentation site yet (site_revs.site_dormant: site_repo unknown or the builder
                     absent) the line reads "looks: no presentation site yet (...)" and the step passes
 
-Writes only to its new folder under <project>/03_Working_Design/CAD/Builds/ (working copies, gitignored), with logs/ and
-iterate-summary.json there. Never files, never pushes, never builds the portal. Prints one summary line per step.
+Writes only its own new build (working copies, gitignored), with its logs and iterate-summary.json kept in the
+model folder's rev<X>/. Never files, never pushes, never builds the portal. Prints one summary line per step.
 
     .\\harness\\tools\\venv\\Scripts\\python.exe harness\\scripts\\model_iterate.py [--keep-going] [--no-glb] [--fast [--supports] [--drawings]] [--request "..." --change "..."]
 
@@ -40,11 +44,11 @@ new file, and not overwrite an existing."; "I need to be able to see it ... what
 delta, interference and the model-only envelope (~6 s) beside export_glb_fast.py, a GLB to look at
 straight from the model (~1 min); no STEP. The pipe supports check runs only with --supports, given only when Bob
 asks for it (Bob, chat, 2026-10-15: "The pipe support check is completley unnecessary until i request it.  do not
-check until i ask."). Each fast build writes into a new folder of its own,
-<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/ (Bob, 2026-10-10: "I would like the root Fast folder in the Job/Models
+check until i ask."). Each fast build is a new build of its own,
+rev<X>-fast-<nnn> (Bob, 2026-10-10: "I would like the root Fast folder in the Job/Models
 folder"; Bob, 2026-10-11: "job/models/fast/revV/revV-fast-001. that way we can still track fast changes."),
-refused if it exists, and touches nothing else: every earlier build stays as it is.
-<project>/03_Working_Design/CAD/Builds/ is gitignored and outside the Drive store: working copies,
+never kept over a name that exists, and touches nothing else: every earlier build stays as it is.
+A build's files are gitignored and outside the Drive store: working copies,
 not revisions. model_file.py never files a fast build: run the full build once before filing.
 
 A fast build changes and checks the model only (CAPA 2026-11-23; Bob, chat: "Planset updates should not be of concern
@@ -65,7 +69,7 @@ only the checks that ran.
 
 --model-id <ID> [--config <CFG>] (or CPME_MODEL_ID / CPME_MODEL_CONFIG; Linear CPM-155) builds a job-level model
 (a folder in the job-level models folder, harness/lib/repo_paths.py) in one configuration (B, X or a switch string the
-model accepts; default B) into job/Typical-<ID prefix>/03_Working_Design/CAD/Builds/<MODEL-ID>/<CFG>/, numbered the same way; the checks it starts inherit the
+model accepts; default B) kept by kind under job/Typical-<ID prefix>/03_Working_Design/ the same way, numbered the same way; the checks it starts inherit the
 choice. A job-level build also renders the review views (iso, plan, front, side PNGs from the build STEP,
 harness/cad-lib/render_png.py), which model_file.py files with it. Its fast build never draws the P&ID drawing
 checks, even with --drawings (those are the project's drawings). Without --model-id everything is as above.
@@ -96,7 +100,8 @@ PY = rp.TOOLS / "venv" / "Scripts" / "python.exe"
 # the second interpreter: the cad venv (cad[build123d] with ezdxf and matplotlib), built from the job's one
 # engine pin, harness/requirements-cad.txt; harness/scripts/engine_check.py compares a newer release and moves it
 PY_CAD = rp.TOOLS / "venv-cad" / "Scripts" / "python.exe"
-BUILDS = rp.BUILDS      # <project>/03_Working_Design/CAD/Builds: every build, fast or full (Bob, 2026-11-12)
+STAGE = rp.BUILD_STAGE  # <level>/_work/build-stage: a build while it is written; mb.land then keeps each file by kind
+KEPT = None                 # the build finish() has just kept
 LOCK_NAME = ".build-lock"   # one build of a model at a time (REVW-001 OP-1, 2026-11-23)
 
 
@@ -199,7 +204,7 @@ def main() -> int:
     ap.add_argument("--no-glb", action="store_true", help="skip the GLB export (a build without a GLB cannot be filed)")
     ap.add_argument("--fast", action="store_true",
                     help="quick loop: lists, list delta, interference, model-only envelope; "
-                         "a quick GLB to look at, no STEP; a new <project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/ folder each run, "
+                         "a quick GLB to look at, no STEP; a new build rev<X>-fast-<nnn> each run, "
                          "nothing overwritten")
     ap.add_argument("--supports", action="store_true",
                     help="with --fast: also run the pipe supports check (only when Bob asks for it)")
@@ -230,24 +235,28 @@ def main() -> int:
             print(f"REFUSED: --config {rp.MODEL_CONFIG} is configuration {name} of {mb.MODEL_ID}; use --config {name} "
                   "(one document per configuration)", file=sys.stderr)
             return 2
-    for line in mb.adopt_earlier_layout(rp.BUILDS_ROOT, rp.EARLIER_FAST_ROOT, BUILDS, rp.EARLIER_SKID_BUILD,
-                                        mb.last_revision()):
-        print(f"model_iterate: {line}", flush=True)
-    lock, why = take_build_lock(BUILDS, a.request)
+    lock, why = take_build_lock(STAGE, a.request)
     if lock is None:
         print(f"REFUSED: {why}", file=sys.stderr)
         return 2
     import atexit
     atexit.register(release_build_lock, lock)
+    # a build that was stopped before it finished is kept as it stood, under its own number
+    for left in sorted(p for p in STAGE.iterdir() if p.is_dir() and rp.build_key(p.name)):
+        try:
+            print(f"model_iterate: unfinished build {left.name} kept as it stood: {mb.keep_build(rp.build_at(left)).where()}",
+                  flush=True)
+        except (OSError, RuntimeError) as e:
+            print(f"model_iterate: unfinished build {left.name} left in {rp.rel(left)}: {e}", flush=True)
     if a.fast:
         return fast(a)
 
     src_dir = rp.SKID_MODEL
     t0 = time.time()
     started = dt.datetime.now().replace(microsecond=0).isoformat(sep=" ")
-    # a new numbered folder, never an earlier build's (Bob, chat, 2026-11-12); the steps started below find it
-    # through CPME_BUILD_DIR (repo_paths.current_build), and this process through mb.use_build
-    out = mb.new_build_dir("full", BUILDS, mb.last_revision())
+    # a new build number, never an earlier build's (Bob, chat, 2026-11-12), written in its staging folder; the steps
+    # started below find it through CPME_BUILD_DIR (repo_paths.current_build), and this process through mb.use_build
+    out = mb.new_build("full", mb.last_revision()).stage
     if out.exists():
         print(f"REFUSED: {rp.rel(out)} already exists (never overwritten)", file=sys.stderr)
         return 2
@@ -255,15 +264,15 @@ def main() -> int:
     os.environ["CPME_BUILD_DIR"] = str(out)
     mb.use_build(out)
     mt, newest = mb.newest_source()
-    print(f"model_iterate: {mb.DOC_ID} -> {rp.rel(mb.BUILD)} (newest source {rp.rel(newest)}, "
+    print(f"model_iterate: {mb.DOC_ID} build {mb.BUILD.name} (newest source {rp.rel(newest)}, "
           f"{dt.datetime.fromtimestamp(mt):%Y-%m-%d %H:%M:%S})", flush=True)
     results: dict[str, dict] = {}
     # the STEP of each earlier full build is zipped while this one runs
     zipped: list[str] = []
-    zipper = threading.Thread(target=lambda: zipped.extend(mb.zip_earlier_steps(BUILDS, out)), daemon=True)
+    zipper = threading.Thread(target=lambda: zipped.extend(mb.zip_earlier_steps(mb.BUILD)), daemon=True)
     zipper.start()
 
-    results["lists"] = Step("lists", [PY, src_dir / "export_lists.py"]).wait()
+    results["lists"] = Step("lists", [PY, src_dir / "export_lists.py", "--out", out]).wait()
     say("lists", results["lists"])
     if results["lists"]["exit"] != 0 and not a.keep_going:
         print("model_iterate: STOPPED - export_lists reported model problems (fix the model, or --keep-going)")
@@ -271,10 +280,10 @@ def main() -> int:
 
     step = Step("step", [PY_CAD, src_dir / "export_step_direct.py"])
     side = {"interference": Step("interference", [PY, rp.CHECKS / "interference.py"]),
-            "pipe_supports": Step("pipe_supports", [PY, rp.CHECKS / "pipe_supports.py", "--report", mb.BUILD]),
+            "pipe_supports": Step("pipe_supports", [PY, rp.CHECKS / "pipe_supports.py", "--report", out]),
             "materials": Step("materials", [PY, rp.CHECKS / "materials.py"])}
     # list delta in this process while the subprocesses run
-    results["list_delta"] = run_list_delta(mb.BUILD, "work build")
+    results["list_delta"] = run_list_delta(out, "work build")
     say("list_delta", results["list_delta"])
     for k, s in side.items():
         results[k] = s.wait()
@@ -316,7 +325,7 @@ def finish_full(a, results: dict, started: str, t0: float, mt: float, newest: Pa
     zipper.join()
     if zipped:
         print(f"model_iterate: STEP zipped in earlier full build(s): {', '.join(zipped)}")
-    mb.log_row(BUILDS, mb.BUILD.name, a.request or "(none given)", a.change or "full build",
+    mb.log_row(mb.BUILD.name, a.request or "(none given)", a.change or "full build",
                checks_cell(results, f"{(time.time() - t0) / 60:.1f} min"))
     print(f"model_iterate: build-log row added for {mb.BUILD.name}")
     return rc
@@ -363,15 +372,15 @@ def run_list_delta(folder: Path, what: str) -> dict:
 
 
 def fast(a) -> int:
-    """--fast: the ~6 s checks and a quick GLB, into a new <project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/ folder; the STEP and the STEP-based
-    envelope and GLB, nearly all of a ~6 min build, are left out. Nothing outside the new folder is written or removed."""
+    """--fast: the ~6 s checks and a quick GLB, as a new build rev<X>-fast-<nnn>; the STEP and the STEP-based
+    envelope and GLB, nearly all of a ~6 min build, are left out. Nothing of an earlier build is written or removed."""
     # named for the filed revision the build starts from, as P&ID fast edits are (Bob, chat, 2026-10-11:
     # "job/models/fast/revV/revV-fast-001. that way we can still track fast changes.")
     base = mb.last_revision()
     if not base:
         print(f"REFUSED: no filed revision of {mb.DOC_ID} to start a fast build from", file=sys.stderr)
         return 2
-    out = mb.new_build_dir("fast", BUILDS, base)   # one counter per letter, shared with the full builds
+    out = mb.new_build("fast", base).stage   # one counter per letter, shared with the full builds
     if out.exists():
         print(f"REFUSED: {rp.rel(out)} already exists (never overwritten)", file=sys.stderr)
         return 2
@@ -380,7 +389,7 @@ def fast(a) -> int:
     t0 = time.time()
     started = dt.datetime.now().replace(microsecond=0).isoformat(sep=" ")
     mt, newest = mb.newest_source()
-    print(f"model_iterate --fast: {mb.DOC_ID} -> {rp.rel(out)} (newest source {rp.rel(newest)}, "
+    print(f"model_iterate --fast: {mb.DOC_ID} build {out.name} (newest source {rp.rel(newest)}, "
           f"{dt.datetime.fromtimestamp(mt):%Y-%m-%d %H:%M:%S})", flush=True)
     results: dict[str, dict] = {}
     # the GLB to look at (about 1 min, straight from the model, no STEP) runs beside everything else
@@ -423,8 +432,6 @@ def fast(a) -> int:
         results["glb"]["exit"] = 1
         results["glb"]["summary"] += " (but no GLB was written)"
     say("glb", results["glb"])
-    if glb.exists():
-        print(f"model_iterate --fast: view {glb}")
     nxt = mb.next_letter(mb.last_revision())
     # CAPA 2026-11-23: printed = the hard items of the checks this build ran (and, with --supports, the lines outside
     # that check's scope); everything else is carried to acceptance in a file, with one count line
@@ -434,14 +441,19 @@ def fast(a) -> int:
         rest = pf.collect(out, supports=a.supports, drawing_items=[], accept=False, with_build_checks=False)
         shown += [i for i in rest if i["key"].startswith("scope:")]
         carried = [i for i in rest if not i["key"].startswith("scope:")]
-    carried_p = pf.write_carried(carried, out / pf.CARRIED_NAME, out.name, nxt)   # before finish() locks the folder
+    carried_p = pf.write_carried(carried, out / pf.CARRIED_NAME, out.name, nxt)   # before finish() keeps the build
     rc = finish(results, started, t0, mt, newest, out, open_items=shown + carried, drawings=drawing_info)
+    kept = KEPT or rp.build_at(out)
+    carried_p = kept / pf.CARRIED_NAME
+    kept_glb = kept / f"{mb.DOC_ID}-{kept.name}.glb"   # by the kept name: keep_build may have renumbered the build
+    if kept_glb.exists():
+        print(f"model_iterate --fast: view {kept_glb}")
     if a.request:
         hard = sum(1 for i in shown if i["hard"])
-        mb.log_row(BUILDS, out.name, a.request, a.change,
+        mb.log_row(kept.name, a.request, a.change,
                    checks_cell(results, f"hard {hard}; carried to acceptance {len(carried)}; "
                                         f"{time.time() - t0:.0f} s"))
-        print(f"model_iterate --fast: build-log row added for {out.name}")
+        print(f"model_iterate --fast: build-log row added for {kept.name}")
     report_fast(shown, carried, carried_p)
     return rc
 
@@ -471,17 +483,39 @@ def finish(results: dict, started: str, t0: float, mt: float, newest: Path, fast
         summary["open_items"] = open_items
     if drawings:
         summary["drawing_checks"] = drawings
+    # each step's log is recorded where it is kept, not in the staging folder, which is gone when the build is kept
+    staged = rp.build_at(fast_dir) if fast_dir else mb.BUILD
+    kept_logs = rp.Build(staged.name, staged.doc_id, staged.working, staged.home) / "logs"
+    where = lambda p: rp.rel(p) if rp.REPO in Path(p).resolve().parents else Path(p).as_posix()  # noqa: E731
+    for r in results.values():
+        if r.get("log"):
+            r["log"] = where(kept_logs / Path(r["log"]).name)
+    if staged.stage is not None:
+        # the drawing checks' logs too: the findings that name one (generator log ...) and the drawing records
+        was, now = where(Path(staged.stage) / "logs"), where(kept_logs)
+        for i in open_items or []:
+            i["text"] = i["text"].replace(was, now)
+        for d in (drawings or {}).values():
+            if d.get("log"):
+                d["log"] = d["log"].replace(was, now)
     # every build keeps its own summary; model_file.py reads a full build's
     (fast_dir / "iterate-summary.json" if fast_dir else mb.SUMMARY).write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
-    mb.lock_build(fast_dir or mb.BUILD)   # a finished build is kept as it is: its files are read-only from here
+    # a finished build is kept as it is: each file goes to the folder for its kind, read-only from here (mb.land)
+    # (mb.keep_build: under the next free number when another session took this one while the build ran)
+    global KEPT
+    kept = KEPT = mb.keep_build(rp.build_at(fast_dir) if fast_dir else mb.BUILD)
+    os.environ.pop("CPME_BUILD_DIR", None)
+    if not fast_dir:
+        mb.use_build(kept)
     state = "PASS" if not failed else f"FAIL ({', '.join(failed)})"
+    places = ", ".join(sorted({rp.rel(p.parent) for p in kept.files()}))
     if fast_dir:
-        print(f"model_iterate --fast: {state} in {secs:.0f} s -> {rp.rel(fast_dir)}; no STEP, nothing "
-              f"overwritten (run without --fast before filing)")
+        print(f"model_iterate --fast: {state} in {secs:.0f} s -> build {kept.name}, kept in {places}; no STEP, "
+              f"nothing overwritten (run without --fast before filing)")
     else:
-        print(f"model_iterate: {state} in {secs / 60:.1f} min -> {rp.rel(mb.BUILD)}; nothing overwritten, nothing "
-              f"filed (file it with harness/scripts/model_file.py when Bob looks at it)")
+        print(f"model_iterate: {state} in {secs / 60:.1f} min -> build {kept.name}, kept in {places}; nothing "
+              f"overwritten, nothing filed (file it with harness/scripts/model_file.py when Bob looks at it)")
     return 0 if not failed else 1
 
 

@@ -13,7 +13,8 @@ Writes, in <folder> (which must not exist, or be empty):
   * the master's harness-owned files (harness_sync.py), and the .gitignore core;
   * job/JOB.md (loaded by CLAUDE.md): job name, product, current project, focus, origin repo, Drive remote, where the
     design framework lives - placeholders except the name and the repo;
-  * job/drive-store.yaml: Drive folder and remote `unknown`; the size, directory and exclude rules of --from-job's;
+  * job/drive-store.yaml: Drive folder and remote `unknown`; the size and directory rules of --from-job's, and the
+    exclude list every job starts with (--from-job's own excludes name its own folders and are not carried);
   * job/carryover-terms.txt: --from-job's banned terms plus its own [this-job] terms (harness/lib/carryover_terms.py);
   * job/components/README.md from the master's harness/templates/job/components/README.md (--from-job's only when the
     master has none), and component-register.csv (header only: --from-job's, else harness/lib/components.py COLUMNS);
@@ -74,13 +75,19 @@ rclone remote `unknown`. **Linear project:** `unknown`.
 """
 
 
+# Never in the Drive store, in any job: tool environments and the gitignored work folders.
+GENERIC_EXCLUDE = (".git", "harness/tools", ".venv", "job/_work", "job/*/_work")
+
+
 def drive_store_yaml(name: str, src: Path) -> str:
-    """The Drive-store config: folder and remote unknown; the rules (size, directories, exclude) from --from-job."""
+    """The Drive-store config: folder and remote unknown; the size and directory rules from --from-job. The exclude
+    list is the one every job starts with (GENERIC_EXCLUDE): --from-job's own excludes name folders of its own
+    projects and would be carried into a job that has none of them."""
     import yaml
     cfg = (yaml.safe_load(src.read_text(encoding="utf-8")) or {}) if src.is_file() else {}
     rules = {"large_file_bytes": cfg.get("large_file_bytes", 5242880),
              "directories": cfg.get("directories") or {},
-             "exclude": cfg.get("exclude") or [".git", "harness/tools", ".venv", "job/_work", "job/*/_work"]}
+             "exclude": list(GENERIC_EXCLUDE)}
     dirs = "\n".join(f"  {d}: [{', '.join(str(e) for e in exts)}]" for d, exts in rules["directories"].items())
     return f"""# Drive store for the {name} job: ONE store shared by the job library and every project folder (CPME practice;
 # Bob, 2026-09-28: large files use Google Drive as the database with pointers referencing this folder).

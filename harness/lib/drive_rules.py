@@ -37,12 +37,22 @@ def block_begin_index(lines: list[str]) -> int:
     return next((i for i, ln in enumerate(lines) if ln == BLOCK_BEGIN or ln in OLD_BLOCK_BEGINS), -1)
 
 
+# Where the harness tools keep gitignored working copies inside the template folders (model builds by kind, each
+# build in its own <DOC-ID>-<build>/ folder under rev<X>/ or first/, working
+# drawings, P&ID fast edits: harness/lib/repo_paths.py BUILD_LANDING, DRAWING_FOLDERS, PID_FAST_EDITS). They are never
+# in the Drive store, whatever their size, in every job; the same lines are in .gitignore.
+_WD = "job/*/03_Working_Design"
+WORKING_COPIES = tuple(f"{_WD}/{d}/{s}" for d in (
+    "CAD/01_*", "BOM/*", "CAD/04_Piping/*", "CAD/03_Fabricated_Parts/*", "CAD/06_Drawings/*", "PID/01_Native")
+    for s in ("rev[A-Z]*", "first")) + (f"{_WD}/CAD/03_Fabricated_Parts/Frame/Weld_Samples", f"{_WD}/PID/01_Native/src")
+
+
 def normalize(raw: dict | None) -> dict:
     """The YAML as the rules use it: directories {dir: {ext, ...}} with no slashes or dots, exclude [dir, ...]."""
     cfg = dict(raw or {})
     cfg["directories"] = {d.strip("/"): {e.lower().lstrip(".") for e in exts}
                           for d, exts in (cfg.get("directories") or {}).items()}
-    cfg["exclude"] = [e.strip("/") for e in (cfg.get("exclude") or [])]
+    cfg["exclude"] = [e.strip("/") for e in (cfg.get("exclude") or [])] + list(WORKING_COPIES)
     return cfg
 
 

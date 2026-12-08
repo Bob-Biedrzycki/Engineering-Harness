@@ -137,7 +137,7 @@ component details."
    chart readings; Bob, chat, 2026-10-28: "Facts + cut sheets" go to PartsLib, the CAD stays here).
 
    Then save it (`track.py save`, skill `github-tracking`): Drive push, commit, branch push. Materials for the site go in
-   `<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/materials.yaml`
+   `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/materials.yaml`
    (`rp.SKID_MODEL_ID`, named in `job/JOB.md`; once the model source
    exists) only if Bob asks for a look.
 

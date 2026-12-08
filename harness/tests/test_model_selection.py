@@ -29,9 +29,9 @@ import model_build as mb
 out = {{"level": rp.MODEL_LEVEL, "argv": sys.argv[1:]}}
 if rp.HAS_MODEL:
     out.update(model=rp.SKID_MODEL_ID, cfg=rp.MODEL_CONFIG, doc=rp.MODEL_DOC_ID, src=str(rp.SKID_MODEL),
-               build=str(rp.SKID_BUILD), filed=str(rp.SKID_FILED), rules=str(rp.DESIGN_RULES), data=str(rp.DATA),
+               build=rp.SKID_BUILD.name, home=str(rp.SKID_BUILD.home), bom=str(rp.SKID_BUILD / "bom-model.csv"), filed=str(rp.SKID_FILED), rules=str(rp.DESIGN_RULES), data=str(rp.DATA),
                step=mb.STEP.name, views=[p.name for p in mb.view_files()],
-               filed_name=mb.filed_name(mb.STEP.name, "A"), takeoff=mb.filed_name("bom-model.csv", "C"))
+               filed_name=mb.filed_name(mb.DOC_ID + ".step", "A"), takeoff=mb.filed_name("bom-model.csv", "C"))
     root = {root!r}
     if root:
         out["rows"] = [r["revision"] for r in mb.filed_rows(__import__("pathlib").Path(root))]
@@ -64,15 +64,19 @@ class JobLevelModel(unittest.TestCase):
         self.assertEqual(o["level"], "job")
         self.assertEqual((o["model"], o["cfg"], o["doc"]), ("M-1", "X", "M-1-X"))
         self.assertEqual(Path(o["src"]), self.root / "M-1")
-        # no full build of this model yet: the path that says so, under the model's own builds folder
-        self.assertEqual(Path(o["build"]), rp.JOB_MODELS_BUILDS / "M-1" / "X" / "none")
+        # no full build of this model yet: the build that says so; its files would be kept by kind in the typicals
+        # folder, the model's beside the job-level models
+        self.assertEqual(o["build"], "none")
+        self.assertEqual(Path(o["home"]), self.root)
+        self.assertEqual(Path(o["bom"]), rp.TYPICAL_WORKING / "BOM" / "01_Master_BOM" / "none"
+                         / "M-1-X-none" / "M-1-X-none-bom-model.csv")
         self.assertEqual(Path(o["filed"]), rp.JOB_ISSUED / "Models" / "M-1")
         self.assertEqual(Path(o["rules"]), rp.JOB_DESIGN_RULES)
         self.assertEqual(Path(o["data"]), (self.root / "_lists" / "A").resolve())
-        self.assertEqual(o["step"], "M-1-X.step")
+        self.assertEqual(o["step"], "M-1-X-none.step")   # <DOC-ID>-<build>.step; no build is kept yet
         self.assertEqual(o["filed_name"], "M-1-X-revA/M-1-X-revA.step.zip")
         self.assertEqual(o["takeoff"], "M-1-X-revC/Takeoffs/M-1-X-revC-bom-model.csv")
-        self.assertEqual(o["views"], ["view-iso.png", "view-plan.png", "view-front.png", "view-side.png"])
+        self.assertEqual(o["views"], [f"M-1-X-none-view-{v}.png" for v in ("iso", "plan", "front", "side")])
 
     def test_flags_are_taken_from_argv(self):
         o = probe(self.env, args=["--model-id", "M-1", "--config=E-OPT1", "--keep"])

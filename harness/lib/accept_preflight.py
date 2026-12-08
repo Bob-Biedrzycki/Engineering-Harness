@@ -40,6 +40,8 @@ CHECK_STEPS = ["lists", "interference", "envelope", "pipe_supports", "step", "gl
 
 
 def _rel(p: Path) -> str:
+    if isinstance(p, rp.Build):
+        return p.where()
     try:
         return rp.rel(p)
     except ValueError:

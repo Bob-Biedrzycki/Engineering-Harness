@@ -13,7 +13,7 @@ refuses a build that is incomplete, failed a check, or is older than its
 source.
 
 **Which build** (Bob, chat, 2026-11-12: one numbered build series). The latest full build,
-`<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-full-<nnn>/`; `--build rev<X>-full-<nnn>` names another. A fast
+`rev<X>-full-<nnn>` (its files kept by kind under `rev<X>/<DOC-ID>-<build>/` (CLAUDE.md "One build series"); `rp.current_build()`); `--build rev<X>-full-<nnn>` names another. A fast
 build has no STEP and is never filed. The description starts "Filed from build <name>" and every `revisions.csv`
 row's `source` gives the build folder, so a filed revision traces to the build it came from.
 
@@ -48,7 +48,7 @@ flags:
 Each configuration is its own document, `<MODEL-ID>-<CFG>`, with its own letters from Rev A (B and X are filed
 separately). Files are named `<MODEL-ID>-<CFG>-rev<X>...`, the STEP zipped, with the four review views, into
 `job/Typical-<ID prefix>/06_Issued_Revisions/Models/<MODEL-ID>/<MODEL-ID>-<CFG>-rev<X>/`, whose parent's one `revisions.csv` holds the rows of every configuration of
-that model. A switch string equal to B or X is refused with the right name. Commands: `job/Typical-<ID prefix>/03_Working_Design/CAD/01_Master_Assembly/README.md`.
+that model. A switch string equal to B or X is refused with the right name. Commands: `job/Typical-<ID prefix>/03_Working_Design/CAD/<MODEL-FOLDER>/README.md`.
 
 **What it does.** Next letter after the last `revisions.csv` row (nobody
 assigns it); refuses if the revision's folder exists; copies the build into that revision's own folder
