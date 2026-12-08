@@ -92,6 +92,25 @@ MAP = (
 )
 
 
+# Where the harness tools keep working copies inside the template folders, in every job (harness/lib/repo_paths.py:
+# BUILD_LANDING, a model build's files by kind under rev<X>/ or first/; DRAWING_FOLDERS, working drawings by kind
+# under rev<X>/; WELD_SAMPLES; PID_FAST_EDITS). Relative to a level's 03_Working_Design; the parent folders are
+# listed because the typicals folder holds only the folders it uses, so they are not template folders there.
+def _working() -> tuple:
+    out, parents = [], set()
+    held = [(f, True) for f in rp.BUILD_FOLDERS] + [(f"CAD/06_Drawings/{k}", False) for k in rp.DRAWING_FOLDERS]
+    for folder, first in held:
+        parts = folder.split("/")
+        parents |= {"/".join(parts[:i]) for i in range(1, len(parts) + 1)}
+        out += [f"{folder}/rev*/**"] + ([f"{folder}/first/**"] if first else [])
+    out += ["CAD/03_Fabricated_Parts/Frame/Weld_Samples/**", "PID/01_Native", "PID/01_Native/rev*/**",
+            "PID/01_Native/src/**", "CAD/08_Design_Alternatives"]
+    return tuple(sorted(parents)) + tuple(out)
+
+
+WORKING = _working()
+
+
 class RegisterError(ValueError):
     """job/folder-register.csv cannot be read as a register."""
 
@@ -162,7 +181,13 @@ def template_dirs(root: Path) -> set[str]:
     t = root / TEMPLATE_REL
     if not t.is_dir():
         t = HERE_REPO / TEMPLATE_REL
-    return {p.relative_to(t).as_posix() for p in t.rglob("*") if p.is_dir()}
+    return {_job_name(root, p.relative_to(t).as_posix()) for p in t.rglob("*") if p.is_dir()}
+
+
+def _job_name(root: Path, rel: str) -> str:
+    """`rel` with the template's name of CAD folder 01 read as the job's name for it (job/job.yaml `model_folder`)."""
+    name = rp.job_setting("model_folder", rp.MODEL_FOLDER_DEFAULT, root / "job" / "job.yaml")
+    return rel.replace(rp.MODEL_FOLDER_DEFAULT, name)
 
 
 class Namer:
@@ -171,9 +196,11 @@ class Namer:
     def __init__(self, root: Path, rows: list[Row]):
         self.template = template_dirs(root)
         self.rows = rows
-        self.builtin = [(Pattern.parse(p + ("/**" if deep else "")), "map") for p, deep in MAP]
+        self.builtin = [(Pattern.parse(_job_name(root, p) + ("/**" if deep else "")), "map") for p, deep in MAP]
         for scope in ("job/Project-*", "job/Typical-*"):
-            self.builtin += [(Pattern.parse(f"{scope}/{p}/**"), f"guide:{ln}") for p, ln in GUIDE_CHILDREN]
+            self.builtin += [(Pattern.parse(f"{scope}/{_job_name(root, p)}/**"), f"guide:{ln}")
+                             for p, ln in GUIDE_CHILDREN]
+            self.builtin += [(Pattern.parse(f"{scope}/03_Working_Design/{p}"), "working copies") for p in WORKING]
 
     def named(self, rel: str) -> tuple[str, bool] | None:
         """(what names it, stop here) for the repo-relative folder `rel`, or None when nothing names it."""

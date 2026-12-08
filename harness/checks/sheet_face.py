@@ -31,7 +31,7 @@ fast drawing or preview folder), which the rule asks for.
 Usage:
     sheet_face.py [<dxf or folder> ...] [--json]
 A folder is searched for *.dxf. With no paths (as CI runs it) the newest fast drawing of every document in the
-job's Fast_Drawings folders (rev<X>/<DOC-ID>/) is checked; there are none on the check server (Fast_Edits/ is gitignored), which passes. Exit-code contract (harness/checks/README.md): 0 = PASS, 1 = FAIL (findings),
+job's 06_Drawings kind folders (rev<X>/<DOC-ID>/) is checked; there are none on the check server (they are gitignored), which passes. Exit-code contract (harness/checks/README.md): 0 = PASS, 1 = FAIL (findings),
 3 = ERROR. First line = summary. Filed revisions are a record and are not rechecked (First Principle 4); the check
 runs on every fast drawing (plan_set_lib) and on any DXF named on the command line.
 
@@ -118,7 +118,7 @@ _MCMASTER_PN = re.compile(r"\bMcMaster(?:-Carr)?\s+[0-9]{2,}[A-Z][0-9A-Z]*(?:\s+
                           r"caps?|reducers?)\b", re.I)
 
 # the sheet's own footer: the drawing file's repo path (a .dxf or .dwg in a drawings, fast or preview folder)
-_FOOTER = re.compile(r"^job/[\w./ -]+/(?:Fast_Drawings|Drawings|preview)/[\w./ -]+\.(?:dxf|dwg)$|"
+_FOOTER = re.compile(r"^job/[\w./ -]+/(?:Fast_Drawings|Drawings|06_Drawings|preview)/[\w./ -]+\.(?:dxf|dwg)$|"
                      # or the file name only (the toolkit's FOOTER_FORM = "name"): a drawing number's own file
                      r"^(?:CIP-TYP|Project-\d{4}-\d{2})(?:-[A-Z0-9]+)+-(?:rev[A-Z]{1,2}|first|preview)"
                      r"(?:-fast-\d{3})?(?:-preview)?\.(?:dxf|dwg)$", re.I)
@@ -307,21 +307,20 @@ def check_dxf(path, customer_ok: bool | None = None) -> list[Finding]:
 
 
 def latest_fast_drawings() -> list[Path]:
-    """With no paths: the newest fast drawing of every document under each Fast_Drawings folder of the job (the
-    typicals and every project). A Fast_Drawings folder is sorted by the model revision an output was drawn from,
-    rev<X>/<DOC-ID>/<run>/, and a document's runs are numbered in one series across those folders. Fast_Edits/ is
-    gitignored, so on the check server this finds none."""
+    """With no paths: the newest fast drawing of every document of the job (the typicals and every project). Fast
+    drawings are kept by kind in <level>/03_Working_Design/CAD/06_Drawings/<kind>/, each sorted by the model revision
+    an output was drawn from, rev<X>/<DOC-ID>/<run>/, and a document's runs are numbered in one series across those
+    folders. The rev<X> folders are gitignored, so on the check server this finds none."""
     root = next(p for p in Path(__file__).resolve().parents if (p / "CLAUDE.md").exists())
-    out = []
-    for fd in sorted((root / "job").glob("*/03_Working_Design/Fast_Edits/Fast_Drawings")):
-        out += _latest_runs(fd)
-    return out
+    return _latest_runs(sorted((root / "job").glob("*/03_Working_Design/CAD/06_Drawings/*")))
 
 
-def _latest_runs(fast_drawings: Path) -> list[Path]:
-    """The DXFs of the newest fast drawing of every document under one Fast_Drawings folder."""
+def _latest_runs(kind_folders) -> list[Path]:
+    """The DXFs of the newest fast drawing of every document under the given 06_Drawings kind folders (one folder,
+    or a list of them)."""
+    folders = [kind_folders] if isinstance(kind_folders, Path) else list(kind_folders)
     runs: dict[str, list[Path]] = {}
-    for run in fast_drawings.glob("rev*/*/*"):
+    for run in (r for f in folders for r in f.glob("rev*/*/*")):
         if run.is_dir() and re.fullmatch(r"rev[A-Z]{1,2}", run.parent.parent.name) \
                 and re.search(r"-fast-\d{3}$", run.name):
             runs.setdefault(run.parent.name, []).append(run)

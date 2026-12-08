@@ -273,7 +273,7 @@ class BuildLock(unittest.TestCase):
         sys.path.insert(0, str(rp.SCRIPTS))
         import model_iterate as mi
         with tempfile.TemporaryDirectory() as d:
-            builds = Path(d) / "Builds"
+            builds = Path(d) / "build-stage"
             lock, why = mi.take_build_lock(builds, "first request")
             self.assertEqual((lock, why), (builds / mi.LOCK_NAME, ""))
             second, why = mi.take_build_lock(builds, "second request")
@@ -318,7 +318,7 @@ class FastBuild(unittest.TestCase):
         with mock.patch.object(mi, "Step", FakeStep), \
                 mock.patch("subprocess.Popen", side_effect=AssertionError("no subprocess may start")), \
                 mock.patch.object(mi.mb, "last_revision", return_value="C"), \
-                mock.patch.object(mi.mb, "new_build_dir", return_value=out), \
+                mock.patch.object(mi.mb, "new_build", return_value=mi.rp.Build(out.name, "DOC", Path(tmp.name), Path(tmp.name), out)), \
                 mock.patch.object(mi.mb, "newest_source", return_value=(0.0, Path(tmp.name) / "src.py")), \
                 mock.patch.object(mi.mb, "next_letter", return_value="D"), \
                 mock.patch.object(mi.mb, "JOB_LEVEL", False), \
@@ -340,7 +340,7 @@ class FastBuild(unittest.TestCase):
         self.assertEqual(sorted(started), ["envelope", "glb", "interference", "lists", "materials"])
         start.assert_not_called()
         self.assertNotIn("check P&ID", text)
-        self.assertNotIn("drawings", logged[0][4])
+        self.assertNotIn("drawings", logged[0][3])
         self.assertTrue((out / pf.CARRIED_NAME).is_file())
         self.assertEqual(len(finished["open_items"]), len(CARRIED))   # every item still reaches iterate-summary.json
         tail = text.rstrip("\n").split("\n")
@@ -356,7 +356,7 @@ class FastBuild(unittest.TestCase):
         start.assert_called_once()
         self.assertEqual(start.call_args[0][0], out)
         self.assertIn("check P&ID", text)
-        self.assertIn("drawings PASS", logged[0][4])
+        self.assertIn("drawings PASS", logged[0][3])
         self.assertIn("P&ID", finished["drawings"])
         self.assertEqual("\n".join(text.rstrip("\n").split("\n")[-4:]), FOOTER)
 

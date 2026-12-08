@@ -1,6 +1,6 @@
 """sanitary - instrument installation rules on the routed skidlib model (CPME practice).
 
-Builds the model in memory the same way pid_consistency.py does (<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/skidlib
+Builds the model in memory the same way pid_consistency.py does (<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/skidlib
 layout.build(), the model the STEP is generated from; nothing is written there) and checks, per instrument tag:
 
   SAN-DL-002     branch-instrument dead leg L < (D - d), L along the branch axis from the run's bore wall to the

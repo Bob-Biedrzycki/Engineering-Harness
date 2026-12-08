@@ -96,7 +96,7 @@ Todd Requirements always apply.
 
 ## Rule files feed the model
 
-The model reads keys from the `instrument-mounting.yaml` files (`<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/skidlib/inputs.py`
+The model reads keys from the `instrument-mounting.yaml` files (`<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/skidlib/inputs.py`
 once the model source exists; for example `straight_run.INST-SR-001.values[].upstream_DN` / `downstream_DN`).
 - Add new fields beside these keys; never rename or remove them.
 - After any edit to a rule file, run `harness/checks/pid_consistency.py`. It builds the model; a build failure

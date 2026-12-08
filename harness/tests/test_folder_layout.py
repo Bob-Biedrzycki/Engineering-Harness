@@ -125,12 +125,35 @@ class FolderLayout(unittest.TestCase):
 
     def test_family_row_matches(self):
         for n in ("revA", "revB"):
-            (self.root / PROJ / f"03_Working_Design/CAD/Builds/{n}/{n}-fast-001/logs").mkdir(parents=True)
-        write_register(self.root, [f"job/Project-*/03_Working_Design/CAD/Builds",
-                                   f"job/Project-*/03_Working_Design/CAD/Builds/rev*",
-                                   f"job/Project-*/03_Working_Design/CAD/Builds/rev*/rev*-*-*"])
+            (self.root / PROJ / f"03_Working_Design/Studies/{n}/{n}-fast-001/logs").mkdir(parents=True)
+        write_register(self.root, [f"job/Project-*/03_Working_Design/Studies",
+                                   f"job/Project-*/03_Working_Design/Studies/rev*",
+                                   f"job/Project-*/03_Working_Design/Studies/rev*/rev*-*-*"])
         rc, out = run(self.root)
         self.assertEqual(rc, 0, out)   # a numbered build folder is not descended (logs/ needs no row)
+
+    def test_build_and_drawing_working_copies_need_no_row(self):
+        # where the harness tools keep a build's files and working drawings, in a project and in the typicals folder
+        for lvl in (PROJ, TYP):
+            for d in ("BOM/01_Master_BOM/revA", "CAD/04_Piping/Spools/first", "CAD/03_Fabricated_Parts/Frame/revB",
+                      "CAD/03_Fabricated_Parts/Frame/Weld_Samples", "CAD/06_Drawings/Tanks/revC/X-TNK-001/run"):
+                (self.root / lvl / "03_Working_Design" / d).mkdir(parents=True, exist_ok=True)
+        (self.root / PROJ / "03_Working_Design/CAD/04_Piping/Spools/loose").mkdir()
+        write_register(self.root, [])
+        rc, out = run(self.root)
+        self.assertEqual(rc, 1, out)
+        self.assertEqual(out.count("03_Working_Design"), 1, out)
+        self.assertIn("CAD/04_Piping/Spools/loose/", out)
+
+    def test_folder_01_takes_the_jobs_name(self):
+        (self.root / "job" / "job.yaml").write_text("model_folder: 01_Skid_Model\n", encoding="utf-8")
+        (self.root / PROJ / "03_Working_Design/CAD/01_Skid_Model/M-1/skidlib").mkdir(parents=True)
+        (self.root / TYP / "03_Working_Design/CAD/01_Skid_Model/T-1").mkdir(parents=True)
+        write_register(self.root, [])
+        rc, out = run(self.root)
+        self.assertEqual(rc, 1, out)                      # the template's own name is no longer a named folder here
+        self.assertIn("01_Master_Assembly/", out)
+        self.assertNotIn("01_Skid_Model", out)
 
     def test_typical_needs_map_or_register(self):
         (self.root / TYP / "03_Working_Design/CAD/Typical-Named-Copy").mkdir(parents=True)

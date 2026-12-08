@@ -546,7 +546,7 @@ def step_commit_body(R: Report, dry: bool, date: str) -> None:
         code, rest = ln[:2], ln[3:].strip().strip('"')
         if " -> " in rest:
             rest = rest.split(" -> ", 1)[1].strip('"')
-        if rest.startswith((rp.rel(rp.WORK) + "/", rp.rel(rp.EXPORTS) + "/", "harness/tools/")):
+        if rest.startswith((rp.rel(rp.WORK) + "/", "harness/tools/")):
             continue
         (removed if "D" in code else paths).append(rest)
     L = [f"<area>: <what changed, at most 72 characters>", "",

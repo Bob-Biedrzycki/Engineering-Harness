@@ -1,6 +1,6 @@
 ---
 name: pid-fast-edit
-description: Light-weight P&ID working copies for the project - model-to-pid.py --fast redraws the project's P&ID (rp.PID_DOC_ID, named in job/JOB.md) from the latest fast model build (or a filed model revision) in about 7 s, DXF + PDF, saved as a new <PID-DOC-ID>-rev<X>-fast-<nnn> in <project>/03_Working_Design/PID/Fast_Edits/ with a fast-log.md row. No DWG, no clouds, nothing filed. Use when Bob says "P&ID fast edit" or wants to see a P&ID change quickly.
+description: Light-weight P&ID working copies for the project - model-to-pid.py --fast redraws the project's P&ID (rp.PID_DOC_ID, named in job/JOB.md) from the latest fast model build (or a filed model revision) in about 7 s, DXF + PDF, saved as a new <PID-DOC-ID>-rev<X>-fast-<nnn> in <project>/03_Working_Design/PID/01_Native/ with a fast-log.md row. No DWG, no clouds, nothing filed. Use when Bob says "P&ID fast edit" or wants to see a P&ID change quickly.
 ---
 
 # P&ID fast edit (Bob, chat, 2026-10-11)
@@ -11,7 +11,7 @@ fast model loop (`model-iterate`, `--fast`).
 ## Run
 
 ```
-.\harness\tools\venv\Scripts\python.exe "<project>\03_Working_Design\PID\Fast_Edits\src\model-to-pid.py" --fast --request "<Bob's words, trimmed>"
+.\harness\tools\venv\Scripts\python.exe "<project>\03_Working_Design\PID\01_Native\src\model-to-pid.py" --fast --request "<Bob's words, trimmed>"
 ```
 
 - **Run the working copy in `src/`**, never the project generator. `src/` holds copies of `model-to-pid.py`,
@@ -21,13 +21,13 @@ fast model loop (`model-iterate`, `--fast`).
   to run). The copy refuses to run without `--fast`, so it can never file. Bob, chat, 2026-10-11:
   "Fast changes should be able to change anything requested without affecting the project files."
 
-- **Source:** the latest fast model build in `<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/` (default), or
+- **Source:** the latest fast model build, `rev<X>-fast-<nnn>` (default; `rp.builds("fast")`), or
   `--fast-build revA-fast-001` (also `A-001`, or `001` for the latest letter), or `--model-rev <X>` for a filed model
   revision.
 - **Changes live in the fast-edit folder, never in project files** (Bob, chat, 2026-10-11: "Fast edits should
   collect changes in the fast edits folder, and not edit any project files unless instructed to do so. project
   files can be updated when a fast edit is converted to a project file should that happen."). Each change Bob asks
-  for is one entry in `<project>/03_Working_Design/PID/Fast_Edits/fast-changes.yaml`: `FC-<nnn>`, date, his words, the
+  for is one entry in `<project>/03_Working_Design/PID/01_Native/fast-changes.yaml`: `FC-<nnn>`, date, his words, the
   first edit that shows it, `kind`, the old value, `convert_to`, `status: open`. Kinds: `list` (a <project>/03_Working_Design/PID/02_Tag_Lists list
   field, applied in memory), `text` (drawn text find/replace), `code` (anything else: edit the copy in `src/`,
   mark the edit with an `FC-nnn` comment, describe it in the entry). Never edit `<project>/03_Working_Design/PID/02_Tag_Lists`, the project generator
@@ -38,10 +38,10 @@ fast model loop (`model-iterate`, `--fast`).
   If the project generator changed since `src/` was copied, merge before converting.
 - **Output**, never overwritten, one folder per edit (Bob, chat, 2026-10-11: "create a new folder for each fast
   edit within P&ID Fast Edits seeing as each has multiple files"):
-  `<project>/03_Working_Design/PID/Fast_Edits/rev<X>-fast-<nnn>/<PID-DOC-ID>-rev<X>-fast-<nnn>.dxf`
+  `<project>/03_Working_Design/PID/01_Native/rev<X>-fast-<nnn>/<PID-DOC-ID>-rev<X>-fast-<nnn>.dxf`
   (`<PID-DOC-ID>` is `rp.PID_DOC_ID`, named in `job/JOB.md`), `.pdf`,
-  `-changes.yaml` and (when `src/` differs from the project code) `-src.diff`. The top folder holds only
-  `fast-log.md`, `fast-changes.yaml`, `src/` and the edit folders.
+  `-changes.yaml` and (when `src/` differs from the project code) `-src.diff`. Beside the edit folders `PID/01_Native` holds
+  `fast-log.md`, `fast-changes.yaml` and `src/` (all gitignored; `PID/Fast_Edits` before 2026-12-08).
   `<X>` is the last filed P&ID revision the edit starts from. `<nnn>` counts up for that letter and starts again
   at 001 after the next filed revision. The revision box shows `<X>`, and the revision-block row says
   `FAST-<nnn> - NOT ISSUED`.

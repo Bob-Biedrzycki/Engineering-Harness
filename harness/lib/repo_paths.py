@@ -57,14 +57,36 @@ JOB_COMPONENT_REGISTER = JOB_COMPONENTS / "component-register.csv"
 # like a project, job/Typical-<ID prefix>/ (Bob, chat, 2026-11-09: "use the file structure of project 9876 sans the
 # irelevant folders ... develop the typical models as we would an actual project"). Only the folders the typicals
 # use exist; each has the name and the place it has in a project (README_Project_Guide.md in the folder):
-#     03_Working_Design/CAD/01_Master_Assembly/    the typical models' source and their shared library (JOB_MODELS)
+#     03_Working_Design/CAD/<MODEL_FOLDER>/        the typical models' source and their shared library (JOB_MODELS)
 #     03_Working_Design/CAD/06_Drawings/Generators/ the typical drawing generators (JOB_DRAWING_SOURCES)
-#     03_Working_Design/CAD/Builds/                        every model build, numbered (gitignored)
 #     06_Issued_Revisions/Drawings/, Models/       locked revisions (JOB_DRAWINGS, JOB_MODELS_FILED; TR-08)
 #     _work/                                       gitignored working copies (JOB_WORK)
 # The JOB_* names are kept from when these sat loose in job/ (before 2026-11-09), so their users did not change.
 # JOB_PRESENTATIONS (CAD/09_Presentation/), JOB_LISTS (PID/02_Tag_Lists/), JOB_REGISTERS and JOB_MODELS_WORK were
 # removed 2026-11-23 (REVW-001 F-061): their folders did not exist and no code in the master or a job used them.
+JOB_SETTINGS = JOBS / "job.yaml"         # job-wide settings (flat key: value); a job with none takes the defaults
+
+
+def job_setting(key: str, default: str, settings: Path | None = None) -> str:
+    """One value from job/job.yaml (flat `key: value` lines, `#` comments), or `default`. `settings` reads another
+    repo root's file (a check that walks a root it was given)."""
+    settings = settings or JOB_SETTINGS
+    if not settings.is_file():
+        return default
+    for line in settings.read_text(encoding="utf-8-sig").splitlines():
+        if not line.lstrip().startswith("#") and line.split(":", 1)[0].strip() == key and ":" in line:
+            return line.split(":", 1)[1].split(" #", 1)[0].strip().strip('"').strip("'") or default
+    return default
+
+
+# Folder 01 of 03_Working_Design/CAD holds the model of whatever the design group designs. The company template calls
+# it 01_Master_Assembly, a name that fits anything; a job names it for its product in job/job.yaml `model_folder`
+# (a skid job: 01_Skid_Model), and every project and the typicals folder of that job use the job's name
+# (Bob, chat, 2026-12-08: "at the company level 01 should apply to whatever the design group is").
+MODEL_FOLDER_DEFAULT = "01_Master_Assembly"
+MODEL_FOLDER = job_setting("model_folder", MODEL_FOLDER_DEFAULT)
+
+
 def _typical() -> Path:
     """The job's typicals folder: the only job/Typical-* folder. A job with none gets a name that does not exist."""
     found = sorted(p for p in JOBS.glob("Typical-*") if p.is_dir())
@@ -183,24 +205,114 @@ def _read_project_config(path: Path) -> dict[str, str]:
     return out
 
 
-BUILD_NAME = re.compile(r"^(?:rev([A-Z]+)|first)-(fast|full)-(\d{3})$")   # a build folder: rev<X>-fast-<nnn>, rev<X>-full-<nnn>
+BUILD_NAME = re.compile(r"^(?:rev([A-Z]+)|first)-(fast|full)-(\d{3})$")   # a build: rev<X>-fast-<nnn>, rev<X>-full-<nnn>
 
 
 def build_key(name: str) -> tuple | None:
-    """Sort key of a build folder name (letter A..Z then AA.., then its number), or None when it is not one. `first`
+    """Sort key of a build name (letter A..Z then AA.., then its number), or None when it is not one. `first`
     is the series of a model with no filed revision yet."""
     m = BUILD_NAME.match(name)
     return (len(m.group(1) or ""), m.group(1) or "", int(m.group(3))) if m else None
 
 
-def current_build(builds: Path) -> Path:
-    """The full build the model tools read (SKID_BUILD): the folder named in CPME_BUILD_DIR (set by model_iterate.py
-    for the steps of the build it is running), else the latest rev<X>-full-<nnn> under `builds`. With no full build
-    yet the path is `builds`/none, which does not exist, so a reader reports that there is nothing to read."""
-    if os.environ.get("CPME_BUILD_DIR"):
-        return Path(os.environ["CPME_BUILD_DIR"])
-    found = [p for p in builds.glob("*/*-full-[0-9][0-9][0-9]") if p.is_dir() and build_key(p.name)]
-    return max(found, key=lambda p: build_key(p.name)) if found else builds / "none"
+# Where a model build's files are kept (Bob, chat, 2026-12-08: "Please make sure the drawings/models/and appropriate
+# files will land where they should be. The folder structure is straight forward and should be used appropriately";
+# his answer "Split by type"). A build is not a folder: each file it writes lands in the template folder for its
+# kind, under rev<X>/ (<X> the filed revision the build starts from; `first` before Rev A), named
+# <DOC-ID>-<build>-<name> (the model itself <DOC-ID>-<build>.glb / .step), so a build is found in every folder by its
+# number. First match of the file's name wins; anything not listed (the model, manifest, layout note, list delta,
+# build summary, logs) lands with the model in CAD/<MODEL_FOLDER>/. Folders are relative to 03_Working_Design.
+BUILD_LANDING = (
+    ("bom-model", "BOM/01_Master_BOM"),
+    ("clamp-schedule", "BOM/03_Piping_Valves_Fittings"),
+    ("fittings-by-spool", "BOM/03_Piping_Valves_Fittings"),
+    ("spool-list", "CAD/04_Piping/Spools"),
+    ("weld-map", "CAD/04_Piping/Spools"),
+    ("cut-list-piping", "CAD/04_Piping/Spools"),
+    ("piping-mass", "CAD/04_Piping/Spools"),
+    ("routing-report", "CAD/04_Piping/Routes"),
+    ("pipe-support-calc", "CAD/04_Piping/Supports"),
+    ("cut-list-frame", "CAD/03_Fabricated_Parts/Frame"),
+    ("frame-weld-", "CAD/03_Fabricated_Parts/Frame"),
+)
+BUILD_FOLDERS = tuple(dict.fromkeys(f for _, f in BUILD_LANDING))   # the takeoff folders, each once
+
+
+def build_series(name: str) -> str:
+    """rev<X> (or `first`): the subfolder a build's files are kept in, from the build's name."""
+    return name.split("-", 1)[0]
+
+
+class Build:
+    """One build of a model, by name (rev<X>-fast-<nnn> / rev<X>-full-<nnn>). `build / "<name>"` is where the build's
+    file <name> is: in the staging folder while model_iterate.py is still writing the build (`stage`), afterwards in
+    the template folder for its kind (BUILD_LANDING). <name> is the plain name the model writes (bom-model.csv,
+    manifest.json, <DOC-ID>.step, logs), never the landed name."""
+
+    def __init__(self, name: str, doc_id: str, working: Path, home: Path, stage: Path | None = None):
+        self.name, self.doc_id, self.working, self.home, self.stage = name, doc_id, Path(working), Path(home), stage
+
+    def landed_name(self, name: str) -> str:
+        if name.startswith(self.doc_id):
+            rest = name[len(self.doc_id):]
+            return name if rest.startswith(f"-{self.name}") else f"{self.doc_id}-{self.name}{rest}"
+        return f"{self.doc_id}-{self.name}-{name}"
+
+    def landed(self, name: str) -> Path:
+        """Where the build's file `name` is kept once the build is finished."""
+        kind = name[len(self.doc_id):].lstrip("-") if name.startswith(self.doc_id) else name
+        folder = next((self.working / f for stem, f in BUILD_LANDING if kind.startswith(stem)), self.home)
+        return folder / build_series(self.name) / self.landed_name(name)
+
+    def __truediv__(self, name) -> Path:
+        return self.stage / str(name) if self.stage is not None else self.landed(str(name))
+
+    def folders(self) -> list[Path]:
+        """Every rev<X> folder that can hold a file of this build (the model's first)."""
+        s = build_series(self.name)
+        return [self.home / s] + [self.working / f / s for f in BUILD_FOLDERS]
+
+    def files(self) -> list[Path]:
+        """Every file and folder of the build as kept (landed), the model's folder first."""
+        if self.stage is not None:
+            return sorted(self.stage.iterdir()) if self.stage.is_dir() else []
+        pre = f"{self.doc_id}-{self.name}"
+        return [p for d in self.folders() if d.is_dir() for p in sorted(d.iterdir())
+                if p.name == pre or p.name.startswith((pre + "-", pre + "."))]
+
+    def exists(self) -> bool:
+        return self.stage.is_dir() if self.stage is not None else bool(build_key(self.name)) and bool(self.files())
+
+    is_dir = exists          # a reader that asked "is the build folder there" asks whether the build is there
+
+    def where(self) -> str:
+        """Where to look, for a message: the staging folder, or the model's rev<X> folder and the build's prefix."""
+        if self.stage is not None:
+            return rel(self.stage) if REPO in Path(self.stage).resolve().parents else str(self.stage)
+        return f"{rel(self.home / build_series(self.name))}/{self.doc_id}-{self.name}*"
+
+    def __str__(self) -> str:
+        return str(self.stage) if self.stage is not None else self.name
+
+    def __repr__(self) -> str:
+        return f"Build({self.name!r}, {self.doc_id!r}{', staged' if self.stage is not None else ''})"
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, Build) and (self.name, self.doc_id, self.home) == (other.name, other.doc_id, other.home)
+
+    def __hash__(self) -> int:
+        return hash((self.name, self.doc_id, str(self.home)))
+
+
+def build_names(doc_id: str, home: Path, stage_root: Path | None = None, kind: str | None = None) -> list[str]:
+    """The names of every build of document `doc_id` kept under `home` (and still staged under `stage_root`), oldest
+    first; kind "fast" or "full" for one kind only."""
+    pat = re.compile(rf"^{re.escape(doc_id)}-((?:rev[A-Z]+|first)-(?:fast|full)-\d{{3}})(?:[-.]|$)")
+    names = {m.group(1) for d in (home.iterdir() if home.is_dir() else ()) if d.is_dir() and
+             (d.name == "first" or re.fullmatch(r"rev[A-Z]+", d.name)) for p in d.iterdir() if (m := pat.match(p.name))}
+    if stage_root is not None and stage_root.is_dir():
+        names |= {p.name for p in stage_root.iterdir() if p.is_dir() and build_key(p.name)}
+    return sorted((n for n in names if kind is None or f"-{kind}-" in n), key=build_key)
 
 
 PROJECT_KEYS = ("project_id", "project_number", "project_code", "customer", "location", "skid_name", "skid_title",
@@ -251,26 +363,19 @@ SITE_REPO = PROJECT_INFO["site_repo"]          # owner/name of the presentation 
 
 # The skid model source, one folder per MODEL-ID (model_id in project.yaml).
 SKID_MODEL_ID = PROJECT_INFO["model_id"]
-SKID_MODEL = CAD / "01_Master_Assembly" / SKID_MODEL_ID
+MODEL_HOME = CAD / MODEL_FOLDER          # the model: its source, one folder per MODEL-ID, and its builds' model files
+SKID_MODEL = MODEL_HOME / SKID_MODEL_ID
 FRAME_CALC = ENGINEERING / "06_Mechanical_Structural" / "frame-calc"   # frame_calc.py and its results
-EXPORTS = WORKING / "Fast_Edits"            # drawing previews and other throwaway output (gitignored)
-BUILD = EXPORTS / "build"                # side builds only (exploded parts); model builds are in BUILDS
-PREVIEW = EXPORTS / "preview"
-# Every model build, fast or full, is one numbered folder that is never overwritten (Bob, chat, 2026-11-12):
-# BUILDS/rev<X>/rev<X>-fast-<nnn>/ and rev<X>-full-<nnn>/, <X> the last filed revision the build starts from, one
-# counter per letter shared by both kinds, one running list BUILDS/build-log.md. SKID_BUILD is the full build the
-# tools read (current_build). Before 2026-11-12 fast builds were in CAD/Fast_Builds and the one full build, overwritten
-# each time, in Fast_Edits/build/<MODEL-ID>; model_build.adopt_earlier_layout moves both once.
-BUILDS_ROOT = CAD / "Builds"
-BUILDS = BUILDS_ROOT
-FAST_BUILDS = BUILDS                     # the earlier name, kept for job code that reads it
-EARLIER_FAST_ROOT = CAD / "Fast_Builds"
-EARLIER_SKID_BUILD = BUILD / SKID_MODEL_ID
-SKID_BUILD = current_build(BUILDS)
-# Weld sample boards (Bob, chat, 2026-11-25: "I have created this folder to work out of ... in one .glb, i would like
-# you to create labled samples of every joint that we have on the skid"): weld-samples-<nnn>.glb / .md and
-# weld-log.md, written by the model's weld_samples.py, never overwritten (gitignored, as every build)
-WELD_SAMPLES = BUILDS_ROOT / "Welds"
+# Every model build, fast or full, has a number that is never reused (Bob, chat, 2026-11-12): rev<X>-fast-<nnn> and
+# rev<X>-full-<nnn>, <X> the last filed revision the build starts from, one counter per letter shared by both kinds,
+# one running list BUILD_LOG. Since 2026-12-08 a build's files are kept by kind in the template folders (Build,
+# BUILD_LANDING above), not in a folder of their own; the names for the model in hand (SKID_BUILD, build(), builds())
+# are set below, once the model is chosen. Before that every build was one folder in CAD/Builds.
+# Weld sample boards (Bob, chat, 2026-11-25: "in one .glb, i would like you to create labled samples of every joint
+# that we have on the skid"): weld-samples-<nnn>.glb / .md and weld-log.md, written by the model's weld_samples.py,
+# never overwritten (gitignored). With the frame's fabricated parts since 2026-12-08.
+WELD_SAMPLES = CAD / "03_Fabricated_Parts" / "Frame" / "Weld_Samples"
+DESIGN_ALTERNATIVES = CAD / "08_Design_Alternatives"   # design studies kept beside the design (gitignored output)
 MODELS = ISSUED / "Models"              # filed designs (TR-08)
 SKID_FILED = MODELS / SKID_MODEL_ID      # filed revisions of the model (TR-08)
 # History only: a retired model ID whose filed revisions stay untouched (TR-08) after its source moved to
@@ -280,10 +385,15 @@ RETIRED_MODEL = MODELS / RETIRED_MODEL_ID if RETIRED_MODEL_ID else None   # the 
 DRAWING_SOURCES = CAD / "06_Drawings" / "Generators"
 # Filed drawings (TR-08); CPME_DRAWINGS_ROOT points a test run at a scratch folder.
 DRAWINGS = Path(os.environ["CPME_DRAWINGS_ROOT"]) if os.environ.get("CPME_DRAWINGS_ROOT") else ISSUED / "Drawings"
-PID_FAST_EDITS = WORKING / "PID" / "Fast_Edits"  # model-to-pid.py --fast, rev<X>-fast-<nnn>; gitignored, not filed
+# P&ID fast edits (model-to-pid.py --fast): rev<X>-fast-<nnn>/ folders, fast-log.md, fast-changes.yaml and the
+# generator's working copy src/, in the P&ID's native working folder (gitignored there, not filed)
+PID_FAST_EDITS = WORKING / "PID" / "01_Native"
 ISSUE_INDEX = ISSUED / "00_Issue_Index"  # Issue_Register.csv; ISS-### packages sit beside it (Bob, 2026-10-26)
 
 WORK = PROJECT / "_work"                    # gitignored working copies
+PREVIEW = WORK / "preview"               # a generator's --preview output, for the agent's own check only
+BUILD = WORK / "side-builds"             # side builds only (exploded parts); model builds are Build objects
+BUILD_STAGE = WORK / "build-stage"       # a model build while model_iterate.py is still writing it, <build>/
 FILING = WORK / "filing"
 TRACKING = WORK / "tracking"
 DAILY = WORK / "daily"                   # close-out output: commit body skeleton, candidate paths (closeout.py)
@@ -346,15 +456,14 @@ if not HAS_PROJECT:
 # job-level model; its configuration CFG (default B) is a document of its own, <MODEL-ID>-<CFG>, with its own
 # letters. For a job-level model the names below are redirected (<typical> = TYPICAL, the job/Typical-* folder):
 #     SKID_MODEL   JOB_MODELS/<MODEL-ID>/                         source (model.yaml, model.py, skidlib shim, exports)
-#     BUILDS       <typical>/03_Working_Design/CAD/Builds/<MODEL-ID>/<CFG>/         every build, numbered (gitignored)
-#     SKID_BUILD   the latest full build under BUILDS (current_build)
+#     MODEL_HOME, BUILD_WORKING   JOB_MODELS and the typicals folder's 03_Working_Design: where its builds are kept
+#     SKID_BUILD   the latest full build of the document (current_build)
 #     MODELS       <typical>/06_Issued_Revisions/Models/           filed; SKID_FILED = MODELS/<MODEL-ID>/, document
 #                                                                  id MODEL_DOC_ID = <MODEL-ID>-<CFG>
 #     DESIGN_RULES job/design-rules/   (a job-level model has no project level: its rules are the harness's and job's)
 #     DATA         the list set named by `lists:` in the model's model.yaml (relative to the model folder)
 JOB_MODELS = Path(os.environ["CPME_JOB_MODELS_ROOT"]) if os.environ.get("CPME_JOB_MODELS_ROOT") \
-    else TYPICAL_WORKING / "CAD" / "01_Master_Assembly"   # CPME_JOB_MODELS_ROOT points a test run at a scratch folder
-JOB_MODELS_BUILDS = TYPICAL_WORKING / "CAD" / "Builds"        # every build, as a project's BUILDS_ROOT (gitignored)
+    else TYPICAL_WORKING / "CAD" / MODEL_FOLDER   # CPME_JOB_MODELS_ROOT points a test run at a scratch folder
 JOB_MODELS_FILED = JOB_ISSUED / "Models"
 
 
@@ -394,11 +503,9 @@ if MODEL_ID_ARG and not (HAS_PROJECT and MODEL_ID_ARG == PROJECT_INFO.get("model
     SKID_MODEL_ID = MODEL_ID_ARG
     SKID_MODEL = JOB_MODEL
     MODEL_DOC_ID = f"{SKID_MODEL_ID}-{MODEL_CONFIG}"
-    BUILDS_ROOT = JOB_MODELS_BUILDS
-    BUILDS = FAST_BUILDS = BUILDS_ROOT / SKID_MODEL_ID / MODEL_CONFIG
-    EARLIER_FAST_ROOT = TYPICAL_WORKING / "CAD" / "Fast_Builds"
-    EARLIER_SKID_BUILD = TYPICAL_WORKING / "Fast_Edits" / "build" / SKID_MODEL_ID / MODEL_CONFIG
-    SKID_BUILD = current_build(BUILDS)
+    MODEL_HOME = JOB_MODELS
+    BUILD_WORKING = TYPICAL_WORKING
+    BUILD_STAGE = JOB_WORK / "build-stage" / MODEL_DOC_ID
     MODELS = JOB_MODELS_FILED
     SKID_FILED = MODELS / SKID_MODEL_ID
     DESIGN_RULES = JOB_DESIGN_RULES
@@ -406,12 +513,54 @@ if MODEL_ID_ARG and not (HAS_PROJECT and MODEL_ID_ARG == PROJECT_INFO.get("model
     RETIRED_MODEL_ID, RETIRED_MODEL = "", None
 elif HAS_PROJECT:
     MODEL_DOC_ID = SKID_MODEL_ID         # a project model is one document: its MODEL-ID
+    BUILD_WORKING = WORKING              # the 03_Working_Design a build's takeoffs land in (BUILD_LANDING)
 HAS_MODEL = HAS_PROJECT or JOB_MODEL is not None   # a model to build or check (the project's, or a job-level one)
+
+# ---- the builds of the model in hand (Build, BUILD_LANDING above)
+_MODEL_NAMES = frozenset({"MODEL_DOC_ID", "BUILD_WORKING", "BUILD_LOG", "SKID_BUILD"})
+
+
+def build(name: str) -> Build:
+    """The build `name` of the model in hand: staged when model_iterate.py is still writing it, else as kept."""
+    stage = BUILD_STAGE / name
+    return Build(name, MODEL_DOC_ID, BUILD_WORKING, MODEL_HOME, stage if stage.is_dir() else None)
+
+
+def builds(kind: str | None = None) -> list[Build]:
+    """Every build of the model in hand, oldest first (kind "fast" or "full" for one kind only)."""
+    return [build(n) for n in build_names(MODEL_DOC_ID, MODEL_HOME, BUILD_STAGE, kind)]
+
+
+def build_at(arg) -> Build:
+    """A build from what a tool was given: a Build, a build name, or the folder of a build still being written."""
+    if isinstance(arg, Build):
+        return arg
+    p = Path(str(arg))
+    if p.is_dir():
+        return Build(p.name, MODEL_DOC_ID, BUILD_WORKING, MODEL_HOME, p)
+    return build(p.name)
+
+
+def current_build() -> Build:
+    """The full build the model tools read (SKID_BUILD): the one named in CPME_BUILD_DIR (set by model_iterate.py for
+    the steps of the build it is running: its staging folder), else the latest rev<X>-full-<nnn>. With no full build
+    yet the build is called `none` and holds nothing, so a reader reports that there is nothing to read."""
+    if os.environ.get("CPME_BUILD_DIR"):
+        return build_at(os.environ["CPME_BUILD_DIR"])
+    full = build_names(MODEL_DOC_ID, MODEL_HOME, BUILD_STAGE, "full")
+    return build(full[-1]) if full else Build("none", MODEL_DOC_ID, BUILD_WORKING, MODEL_HOME)
+
+
+if HAS_MODEL:
+    # the running list of the document's builds, beside the model (gitignored); a job-level model's carries its
+    # document id, because the configurations of one model share the folder
+    BUILD_LOG = MODEL_HOME / (f"{MODEL_DOC_ID}-build-log.md" if JOB_MODEL is not None else "build-log.md")
+    SKID_BUILD = current_build()
 
 
 def __getattr__(name: str):
     """Module attribute fallback: a project name used while the job has no project yet."""
-    if name in _PROJECT_NAMES:
+    if name in _PROJECT_NAMES or name in _MODEL_NAMES:
         raise NoProjectError(f"repo_paths.{name} is not available: {NO_PROJECT_HINT}")
     raise AttributeError(f"module 'repo_paths' has no attribute {name!r}")
 
@@ -428,11 +577,36 @@ def level_folder(level: str) -> Path:
     raise ValueError(f"level must be 'typical' or 'project', not {level!r}")
 
 
-def fast_drawings(level: str) -> Path:
-    """<level>/03_Working_Design/Fast_Edits/Fast_Drawings/: plan set fast edits, sorted by the model revision they
-    were drawn from: rev<X>/<DOC-ID>/ holding the drawing's latest set PDF from that model revision, and
-    rev<X>/<prefix>-Full Planset/ (gitignored; CLAUDE.md, skill plan-set-fast)."""
-    return level_folder(level) / "03_Working_Design" / "Fast_Edits" / "Fast_Drawings"
+# Working drawings are kept by kind in the template's 06_Drawings folders (Bob, chat, 2026-12-08: fast edits "into
+# 06_Drawings"): the drawing's kind is the type code in its document id (<prefix>-<CODE>-<nnn>). A drawing of any
+# other kind, and the full plan set, is an assembly and installation drawing.
+DRAWING_KINDS = (("GA", "General_Arrangement"), ("FRM", "Frame"), ("PSP", "Frame"), ("TNK", "Tanks"),
+                 ("SPL", "Piping_Spools"), ("ISO", "Piping_Spools"))
+DRAWING_KIND_DEFAULT = "Assembly_Installation"
+DRAWING_FOLDERS = tuple(dict.fromkeys([f for _, f in DRAWING_KINDS] + [DRAWING_KIND_DEFAULT]))
+
+
+def drawings_working(level: str) -> Path:
+    """<level>/03_Working_Design/CAD/06_Drawings/: the generators and the working drawings, by kind."""
+    return level_folder(level) / "03_Working_Design" / "CAD" / "06_Drawings"
+
+
+def drawing_kind(doc_id: str) -> str:
+    """The 06_Drawings folder for a drawing, from the type code in its document id."""
+    return next((f for code, f in DRAWING_KINDS if re.search(rf"-{code}-\d", doc_id)), DRAWING_KIND_DEFAULT)
+
+
+def fast_drawings(level: str, doc_id: str) -> Path:
+    """<level>/03_Working_Design/CAD/06_Drawings/<kind>/: where the fast edits of drawing `doc_id` are kept, sorted by
+    the model revision they were drawn from: rev<X>/<DOC-ID>/ holding the drawing's latest set PDF from that model
+    revision; the full plan set (a doc_id with no type code) is rev<X>/<prefix>-Full Planset/ under
+    Assembly_Installation (gitignored; CLAUDE.md, skill plan-set-fast)."""
+    return drawings_working(level) / drawing_kind(doc_id)
+
+
+def fast_drawing_roots(level: str) -> list[Path]:
+    """Every 06_Drawings folder of the level that can hold fast edits (each sorted rev<X>/<DOC-ID>/)."""
+    return [drawings_working(level) / f for f in DRAWING_FOLDERS]
 
 
 def plan_set_sheets(level: str) -> Path:

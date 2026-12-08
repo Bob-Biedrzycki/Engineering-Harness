@@ -147,7 +147,7 @@ class CheckTextTests(unittest.TestCase):
     def test_own_footer_passes(self):
         self.good("job/Typical-CIP-TYP/03_Working_Design/Fast_Edits/Fast_Drawings/CIP-TYP-SPL-001/"
                   "CIP-TYP-SPL-001-revA-fast-001/CIP-TYP-SPL-001-revA-fast-001.dxf")
-        self.good("job/Typical-CIP-TYP/03_Working_Design/Fast_Edits/Fast_Drawings/revC/CIP-TYP-SPL-001/"
+        self.good("job/Typical-CIP-TYP/03_Working_Design/CAD/06_Drawings/Piping_Spools/revC/CIP-TYP-SPL-001/"
                   "CIP-TYP-SPL-001-revA-fast-001/CIP-TYP-SPL-001-revA-fast-001.dxf")
         self.good("job/Project-1072-01-CIP-001/06_Issued_Revisions/Drawings/Project-1072-01-SPL-001/"
                   "Project-1072-01-SPL-001-revA/Project-1072-01-SPL-001-revA.dwg")
@@ -251,19 +251,20 @@ class CheckDxfTests(unittest.TestCase):
         self.assertIn(sf.main([]), (0, 1))
 
     def test_newest_run_per_document_across_model_revision_folders(self):
-        # Fast_Drawings/rev<X>/<DOC-ID>/<run>/: one series of run numbers per document across the rev folders
+        # 06_Drawings/<kind>/rev<X>/<DOC-ID>/<run>/: one series of run numbers per document across the rev folders
         with tempfile.TemporaryDirectory() as td:
-            fd = Path(td) / "Fast_Drawings"
-            for rev, doc, run in (("revB", "X-GA-001", "X-GA-001-revA-fast-001"),
-                                  ("revC", "X-GA-001", "X-GA-001-revA-fast-003"),
-                                  ("revC", "X-GA-001", "X-GA-001-revA-fast-002"),
-                                  ("revB", "X-TNK-001", "X-TNK-001-first-fast-004"),
-                                  ("notes", "X-TNK-001", "X-TNK-001-first-fast-009")):
-                d = fd / rev / doc / run
+            fd = Path(td) / "06_Drawings"
+            for kind, rev, doc, run in (("General_Arrangement", "revB", "X-GA-001", "X-GA-001-revA-fast-001"),
+                                        ("General_Arrangement", "revC", "X-GA-001", "X-GA-001-revA-fast-003"),
+                                        ("General_Arrangement", "revC", "X-GA-001", "X-GA-001-revA-fast-002"),
+                                        ("Tanks", "revB", "X-TNK-001", "X-TNK-001-first-fast-004"),
+                                        ("Tanks", "notes", "X-TNK-001", "X-TNK-001-first-fast-009")):
+                d = fd / kind / rev / doc / run
                 d.mkdir(parents=True)
                 (d / f"{run}.dxf").write_text("", encoding="utf-8")
-            (fd / "revC" / "X-Full Planset").mkdir()
-            self.assertEqual([p.name for p in sf._latest_runs(fd)],
+            (fd / "Assembly_Installation" / "revC" / "X-Full Planset").mkdir(parents=True)
+            (fd / "Generators").mkdir()
+            self.assertEqual([p.name for p in sf._latest_runs(sorted(p for p in fd.iterdir()))],
                              ["X-GA-001-revA-fast-003.dxf", "X-TNK-001-first-fast-004.dxf"])
 
 

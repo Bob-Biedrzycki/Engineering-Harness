@@ -38,9 +38,14 @@ class JobLevelStore(unittest.TestCase):
 
     def test_work_folders_excluded_in_every_project(self):
         for p in ("job/_work/drive-root.txt", "job/Project-X/_work/a.bin",
-                  "job/Project-X/03_Working_Design/Fast_Edits/build/a.step"):
+                  "job/Project-X/03_Working_Design/CAD/01_Skid_Model/revB/M-revB-full-001.step",
+                  "job/Project-X/03_Working_Design/CAD/01_Master_Assembly/first/M-first-full-001.glb",
+                  "job/Project-X/03_Working_Design/BOM/01_Master_BOM/revA/M-revA-full-001-bom-model.csv",
+                  "job/Project-X/03_Working_Design/CAD/06_Drawings/Tanks/revC/X-TNK-001/a.pdf",
+                  "job/Project-X/03_Working_Design/PID/01_Native/revA-fast-001/a.pdf"):
             self.assertTrue(D.excluded(p, self.cfg), p)
         self.assertFalse(D.excluded("job/Project-X/04_Vendor_Data/a.pdf", self.cfg))
+        self.assertFalse(D.excluded("job/Project-X/03_Working_Design/CAD/01_Skid_Model/M/review-notes.pdf", self.cfg))
 
     def test_under(self):
         self.assertTrue(D.under("job/P-1/04_Vendor_Data/x", "job/*/04_Vendor_Data"))

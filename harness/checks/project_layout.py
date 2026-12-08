@@ -14,11 +14,16 @@ import sys
 from pathlib import Path
 
 REPO = next(p for p in Path(__file__).resolve().parents if (p / "CLAUDE.md").exists())
+sys.path.insert(0, str(REPO / "harness" / "lib"))
+import repo_paths as rp  # noqa: E402
 TEMPLATE = REPO / "harness" / "templates" / "project-folder"
 
 
 def missing(project: Path) -> list[str]:
-    want = sorted(p.relative_to(TEMPLATE).as_posix() for p in TEMPLATE.rglob("*") if p.is_dir())
+    """Template folders the project lacks. Folder 01 of CAD carries the job's name for it (job/job.yaml
+    `model_folder`; harness/lib/repo_paths.py MODEL_FOLDER), so the template's general name is read as that."""
+    want = sorted(p.relative_to(TEMPLATE).as_posix().replace(rp.MODEL_FOLDER_DEFAULT, rp.MODEL_FOLDER)
+                  for p in TEMPLATE.rglob("*") if p.is_dir())
     return [d for d in want if not (project / d).is_dir()]
 
 

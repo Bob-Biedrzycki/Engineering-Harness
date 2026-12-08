@@ -1,6 +1,6 @@
 ---
 name: model-iterate
-description: Tier 1 of the skid-model pipeline for the project. One build of the project's skid model (rp.SKID_MODEL_ID, named in job/JOB.md) after every model change - a fast build (takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds STEP, pipe supports, export GLB) - into a new numbered folder under <project>/03_Working_Design/CAD/Builds/ (never overwritten). Use after any edit to the model source, component models or the design rules the model reads, before showing anything to Bob. A fast edit is the model only - no tag list edits, no P&ID or line diagram work, no plan sets. Never files, never pushes.
+description: Tier 1 of the skid-model pipeline for the project. One build of the project's skid model (rp.SKID_MODEL_ID, named in job/JOB.md) after every model change - a fast build (takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds STEP, pipe supports, export GLB) - as a new numbered build, each file kept read-only in the template folder for its kind under rev<X>/ (never overwritten). Use after any edit to the model source, component models or the design rules the model reads, before showing anything to Bob. A fast edit is the model only - no tag list edits, no P&ID or line diagram work, no plan sets. Never files, never pushes.
 ---
 
 # Model iterate (tier 1, every build)
@@ -23,13 +23,18 @@ before anything else in this skill. A fast edit changes the model source, builds
 - **The report** is: what changed in the model, the build's GLB path, the check lines the build printed, and
   "working copy only, not filed". No closing offer of further work on lists, drawings or plan sets.
 
-**When.** After every change to `<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/`
+**When.** After every change to `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/`
 (`rp.SKID_MODEL`; `<MODEL-ID>` is `rp.SKID_MODEL_ID`, named in `job/JOB.md`), `job/components/` models or the
 design rules the model reads. Run it as often as you like; it only writes a new working copy.
 
 **One build series** (Bob, chat, 2026-11-12: one numbered, never-overwritten series in place of two build folders;
-"many times it takes 30+ edits to get to the desired result"). Every run, full or `--fast`, writes a new folder
-`<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-full-<nnn>/` or `rev<X>-fast-<nnn>/`. `<X>` is the last filed
+"many times it takes 30+ edits to get to the desired result"). Every run, full or `--fast`, makes a new build
+`rev<X>-full-<nnn>` or `rev<X>-fast-<nnn>`. A build is not a folder (Bob, chat, 2026-12-08: the files "land where
+they should be" in the template folders): it is written in `<project>/_work/build-stage/` and each file is then
+kept read-only in the folder for its kind under `rev<X>/`, named `<DOC-ID>-<build>-<name>` (the table in CLAUDE.md
+"One build series": the model, summary, notes and logs in `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/rev<X>/`, the lists in `BOM/`,
+`CAD/04_Piping/` and `CAD/03_Fabricated_Parts/Frame/`). Read one with `rp.build("<build>") / "<plain name>"`.
+`<X>` is the last filed
 model revision the build starts from (`first` before Rev A); `<nnn>` is one counter per letter shared by both kinds
 and starts again at 001 after the next filing. No build overwrites or removes another. Fast edits are the unit of
 iteration; the full build is one more numbered entry, run when the result is where Bob wants it, and it is what
@@ -50,12 +55,12 @@ STEP itself):
 `--model-id <ID> --config <CFG>` (or set `CPME_MODEL_ID` / `CPME_MODEL_CONFIG`; the checks it starts inherit
 them). `<CFG>` is `B`, `X` or a switch string such as `E-OPT1-OPT3` (default `B`); a string equal to B or X is
 refused with the right name, and one that is not a row of `job/knowledge/size-range/config-matrix.csv` is refused
-with the reason. Source is `job/Typical-<ID prefix>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/`, the build goes to
-`job/Typical-<ID prefix>/03_Working_Design/CAD/Builds/<MODEL-ID>/<CFG>/`, numbered the same way (with the iso, plan, front and side review PNGs), and the rules
+with the reason. Source is `job/Typical-<ID prefix>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/`, the build is kept by kind under
+`job/Typical-<ID prefix>/03_Working_Design/` the same way (file names start with the document ID, `<MODEL-ID>-<CFG>`), numbered the same way (with the iso, plan, front and side review PNGs), and the rules
 are the harness and job levels only: `envelope.py` reads `job/design-rules/layout.yaml` `shipping_envelope`. The
 list delta compares against the configuration's rows of `job/Typical-<ID prefix>/03_Working_Design/PID/02_Tag_Lists/<CL|DS>/`. `--fast` needs a filed
 revision of that configuration and skips the P&ID drawing checks. Commands and the model-writing rules:
-`job/Typical-<ID prefix>/03_Working_Design/CAD/01_Master_Assembly/README.md`. Without `--model-id` everything below is the project's model, as before.
+`job/Typical-<ID prefix>/03_Working_Design/CAD/<MODEL-FOLDER>/README.md`. Without `--model-id` everything below is the project's model, as before.
 
 ```
 .\harness\tools\venv\Scripts\python.exe harness\scripts\model_iterate.py --model-id <MODEL-ID> --config X
@@ -70,10 +75,10 @@ build without a GLB cannot be filed.
 model-only envelope (about 6 s), and beside them `export_glb_fast.py`, a GLB to
 look at straight from the model with no STEP (about 1 min, instead of about
 6 min for the full build; Bob, 2026-10-10: "I need to be able to see it ...
-whatever is fastest"). Each run writes a new folder,
-`<project>/03_Working_Design/CAD/Builds/rev<X>/rev<X>-fast-<nnn>/` (Bob, 2026-10-11: so
-fast changes can still be tracked), numbered in the one series above; refused if
-it exists. The folder holds
+whatever is fastest"). Each run makes a new build,
+`rev<X>-fast-<nnn>` (Bob, 2026-10-11: so
+fast changes can still be tracked), numbered in the one series above; a name already
+kept is never overwritten. The build holds
 `<MODEL-ID>-rev<X>-fast-<nnn>.glb`, its own takeoffs, logs and
 `iterate-summary.json`, and overwrites or removes nothing else (Bob,
 2026-10-10: "The fast build should still create a new file, and not overwrite
@@ -91,7 +96,7 @@ only on a build where Bob has asked for the support check. Don't mention support
 otherwise, and make no hanger edit to clear a finding unless he asks.
 
 **Build log** (Bob, 2026-10-10: "start to keep a running list in the fast folder for each revision."): every
-build gets one row in `<project>/03_Working_Design/CAD/Builds/build-log.md` (`fast-log.md` before 2026-11-12), written by the script; the row names
+build gets one row in `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/build-log.md`, written by the script; the row names
 only the checks that ran. A full build is always logged; for a fast build pass
 `--request "<Bob's words, trimmed>" --change "<what this build changed, or why it was superseded>"` and it adds
 the row (build name, time, request, change, the check results, the open count) under today's heading. Never write

@@ -1,6 +1,6 @@
 ---
 name: pipe-route
-description: Route or change process piping on the project's skid model (step 4b) the way Bob wants it, scoped by each line's service class (PIPE-SVC-001) - on hygienic lines one clamp at valve-on-nozzle, tee-on-valve, gaskets at the clamp gap, taps as tee plus ferrule; on pipe classes flanged or welded per the class, with the job's rules for each class (slopes, drains and the arrangement its equipment needs); like valves at one level, check valves at PIPE-CV-001 10 D, piping split at every weld (TR-24), uniform supports that allow for insulation. Use for any routing, spool or support edit in <project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/piping/ or skidlib, before model-iterate.
+description: Route or change process piping on the project's skid model (step 4b) the way Bob wants it, scoped by each line's service class (PIPE-SVC-001) - on hygienic lines one clamp at valve-on-nozzle, tee-on-valve, gaskets at the clamp gap, taps as tee plus ferrule; on pipe classes flanged or welded per the class, with the job's rules for each class (slopes, drains and the arrangement its equipment needs); like valves at one level, check valves at PIPE-CV-001 10 D, piping split at every weld (TR-24), uniform supports that allow for insulation. Use for any routing, spool or support edit in <project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/piping/ or skidlib, before model-iterate.
 ---
 
 # Pipe route (step 4b)
@@ -13,7 +13,7 @@ files, starting with `piping.yaml` `job_rules_by_class`; the project's `Design_R
 **Read the job's design framework for the equipment a unit holds and its layout and piping specifics**
 (`job/knowledge/`, named in `job/JOB.md`; the section "Layout and piping specifics for skid-layout and
 pipe-route").
-Writes the model source only (`<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/piping/<line>/`,
+Writes the model source only (`<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/piping/<line>/`,
 `skidlib/`). Then `model-iterate`: Bob looks at the numbered fast build, as a working copy. Nothing is filed
 until he accepts it (`model-accept`) or asks for a filing (`model-file`).
 

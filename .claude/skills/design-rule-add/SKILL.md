@@ -60,7 +60,7 @@ blocking check (Bob, 2026-10-05).
   needs that loader taught in the same change (`job/design-rules/README.md`);
   that code is the software-developer's.
 - **Add fields, never rename or remove a key.** The model reads rule keys
-  through `<project>/03_Working_Design/CAD/01_Master_Assembly/<MODEL-ID>/skidlib/inputs.py` once the model
+  through `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/skidlib/inputs.py` once the model
   source exists (e.g. INST-SR-001 `upstream_DN`); a renamed key breaks the build, often with a misleading
   `KeyError`. Grep `skidlib/` for the key before touching it.
 - Owners: piping.yaml, sanitary.yaml and the job's piping and product rule

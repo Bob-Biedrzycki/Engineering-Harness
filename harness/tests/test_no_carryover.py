@@ -37,7 +37,8 @@ SKIP_SUFFIXES = {".pdf"}
 
 def _is_text(path: Path) -> bool:
     try:
-        head = path.read_bytes()[:8192]
+        with open(path, "rb") as f:   # the first block only: a build's GLB is about 100 MB
+            head = f.read(8192)
     except OSError:
         return False
     return b"\x00" not in head
