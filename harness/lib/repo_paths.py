@@ -429,8 +429,9 @@ def level_folder(level: str) -> Path:
 
 
 def fast_drawings(level: str) -> Path:
-    """<level>/03_Working_Design/Fast_Edits/Fast_Drawings/: plan set fast edits, one <DOC-ID>/ folder holding its
-    latest set PDF and the <prefix>-Full Planset/ folder (gitignored; CLAUDE.md, skill plan-set-fast)."""
+    """<level>/03_Working_Design/Fast_Edits/Fast_Drawings/: plan set fast edits, sorted by the model revision they
+    were drawn from: rev<X>/<DOC-ID>/ holding the drawing's latest set PDF from that model revision, and
+    rev<X>/<prefix>-Full Planset/ (gitignored; CLAUDE.md, skill plan-set-fast)."""
     return level_folder(level) / "03_Working_Design" / "Fast_Edits" / "Fast_Drawings"
 
 

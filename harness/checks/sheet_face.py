@@ -31,7 +31,7 @@ fast drawing or preview folder), which the rule asks for.
 Usage:
     sheet_face.py [<dxf or folder> ...] [--json]
 A folder is searched for *.dxf. With no paths (as CI runs it) the newest fast drawing of every document in the
-job's Fast_Drawings folders is checked; there are none on the check server (Fast_Edits/ is gitignored), which passes. Exit-code contract (harness/checks/README.md): 0 = PASS, 1 = FAIL (findings),
+job's Fast_Drawings folders (rev<X>/<DOC-ID>/) is checked; there are none on the check server (Fast_Edits/ is gitignored), which passes. Exit-code contract (harness/checks/README.md): 0 = PASS, 1 = FAIL (findings),
 3 = ERROR. First line = summary. Filed revisions are a record and are not rechecked (First Principle 4); the check
 runs on every fast drawing (plan_set_lib) and on any DXF named on the command line.
 
@@ -308,15 +308,26 @@ def check_dxf(path, customer_ok: bool | None = None) -> list[Finding]:
 
 def latest_fast_drawings() -> list[Path]:
     """With no paths: the newest fast drawing of every document under each Fast_Drawings folder of the job (the
-    typicals and every project). Fast_Edits/ is gitignored, so on the check server this finds none."""
+    typicals and every project). A Fast_Drawings folder is sorted by the model revision an output was drawn from,
+    rev<X>/<DOC-ID>/<run>/, and a document's runs are numbered in one series across those folders. Fast_Edits/ is
+    gitignored, so on the check server this finds none."""
     root = next(p for p in Path(__file__).resolve().parents if (p / "CLAUDE.md").exists())
     out = []
     for fd in sorted((root / "job").glob("*/03_Working_Design/Fast_Edits/Fast_Drawings")):
-        for doc in sorted(p for p in fd.iterdir() if p.is_dir()):
-            runs = sorted((p for p in doc.iterdir() if p.is_dir() and re.search(r"-fast-\d{3}$", p.name)),
-                          key=lambda p: int(p.name.rsplit("-", 1)[-1]))
-            if runs:
-                out += sorted(runs[-1].glob("*.dxf"))
+        out += _latest_runs(fd)
+    return out
+
+
+def _latest_runs(fast_drawings: Path) -> list[Path]:
+    """The DXFs of the newest fast drawing of every document under one Fast_Drawings folder."""
+    runs: dict[str, list[Path]] = {}
+    for run in fast_drawings.glob("rev*/*/*"):
+        if run.is_dir() and re.fullmatch(r"rev[A-Z]{1,2}", run.parent.parent.name) \
+                and re.search(r"-fast-\d{3}$", run.name):
+            runs.setdefault(run.parent.name, []).append(run)
+    out = []
+    for doc in sorted(runs):
+        out += sorted(max(runs[doc], key=lambda p: int(p.name.rsplit("-", 1)[-1])).glob("*.dxf"))
     return out
 
 

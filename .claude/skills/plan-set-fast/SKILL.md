@@ -36,13 +36,16 @@ What it does, in order, and it stops with `PLAN SET NOT WRITTEN` rather than lea
    and number of the edit that last changed it.
 3. Rebuilds the general arrangement too when a drawing's sheet count changed (its cover lists the counts).
 4. Makes each rebuilt drawing's new set by putting the redrawn pages into its set PDF and carrying every other
-   page over as it was. The drawing's folder then holds only that latest set PDF (Bob, chat, 2026-11-18: "The end
+   page over as it was. The set goes in the drawing's folder under the model revision it was drawn from,
+   `Fast_Drawings/rev<X>/<DOC>/` (the tool reads `<X>` from the model pin; nobody picks the folder), and that folder
+   then holds only that latest set PDF (Bob, chat, 2026-11-18: "The end
    result I'm looking for is just the latest version of each individual plan set in the fast drawings folder").
+   The last set drawn from an earlier model revision stays in that revision's folder.
    **No earlier fast edit is deleted** (Bob, chat, 2026-11-18, later: "Do not delete previous fast edits, now or in
    the future"): the older set is moved to `<level>/_work/plan-set-sheets/<DOC>/previous-sets/`, and every full
    plan set PDF stays in the Full Planset folder. Only the loose sheet files just drawn are removed, once their
    pages are in the set.
-5. Writes the complete plan set: `Fast_Drawings/<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf`, with the
+5. Writes the complete plan set: `Fast_Drawings/rev<X>/<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf`, with the
    changed sheets listed on the index page (each a link) and under a "Changed in fast edit <nnn>" bookmark, a
    `.json` record beside it, and a row in that folder's `edit-log.md`.
 
@@ -62,9 +65,18 @@ version). A sheet with none prints `NO CLOUDS` once and is clouded from then on.
 
 ```
 <level>/03_Working_Design/Fast_Edits/Fast_Drawings/
-  <DOC>/<DOC>-<base>-set-<nnn>.pdf              the drawing's latest set, and nothing else
-  <prefix>-Full Planset/                        every full plan set PDF, its .json record, edit-log.md
+  rev<X>/                                       one folder per model revision the outputs were drawn from
+    <DOC>/<DOC>-<base>-set-<nnn>.pdf            the drawing's latest set from that model revision, and nothing else
+    <prefix>-Full Planset/                      every full plan set PDF from it, its .json record, edit-log.md
 ```
+
+`rev<X>` is the model revision the output was drawn from, read from the model pin when it is written (Bob, chat, 2026-12-08: "organize ... Fast_Drawings by the Rev model that they were produced from"; "The scripts that generate them should do it automatically"), named like the model's `CAD/Builds/rev<X>/`. `<X>` is the letter on the pin's `revision:` line (`plan_set_lib/sheets_state.py`
+`model_rev`): a filed model revision, or the revision a pinned working build stands on. A drawing's set goes by that
+drawing's pin (the frame drawing's own pin when the plan set's pin names one), the full plan set by the plan set's
+pin. `set-<nnn>` and `PLAN-SET-fast-<nnn>` run in one series across the rev folders, so a number is never used
+twice; each rev folder's `edit-log.md` lists the edits made from that model revision. Do not move a file between rev
+folders or pick one by hand. When the pin moves, the next output starts the new revision's folder by itself. A full
+plan set made just after the pin moves holds the drawings not yet redrawn as they stood, from the earlier revision.
 
 What the tool keeps out of sight, `<level>/_work/plan-set-sheets/<DOC>/` (`sheets_state.sheets_dir`): the sheet
 record `sheets-state.json`, `sheet-log.md`, `set-record.json` (which version of each sheet is on which page of the
@@ -178,9 +190,11 @@ the generator; it is reworded in the basis file, or marked basis only, never dro
 ## Level 2: the set
 
 `plan_set.py set <SET>` first builds the drawing in memory again (so it is compared with the files as they are now,
-not as remembered; `--no-verify` skips that), then writes `Fast_Drawings/<DOC>/<DOC>-<base>-set-<nnn>.pdf` (`<base>`
-is `rev<X>` after a filed revision, else `first`): a sheet drawn since the last set comes from its own PDF, every
-other page is carried over from the last set. The last set is then moved to `previous-sets/` (never deleted) and
+not as remembered; `--no-verify` skips that), then writes `Fast_Drawings/rev<X>/<DOC>/<DOC>-<base>-set-<nnn>.pdf`
+(the folder's `rev<X>` is the model revision on the pin; `<base>` is the drawing's own last filed revision, `rev<X>`,
+else `first`): a sheet drawn since the last set comes from its own PDF, every
+other page is carried over from the last set. The last set drawn from the same model revision is then moved to
+`previous-sets/` (never deleted) and
 the loose sheet files are removed. It refuses, naming
 each sheet, when a sheet was never drawn, changed since its latest version, prints an old `SHEET n OF N`, or is
 neither freshly drawn nor in the last set. `set-record.json` (with the sheet records) says which sheet versions are in
@@ -190,7 +204,7 @@ it. With no `<SET>` it does all seven.
 
 `plan_set.py combine` joins each drawing's latest assembled set (a drawing with none falls back to its latest
 whole-drawing fast drawing) into one PDF with a linked index and bookmarks, in the target's
-`Fast_Drawings/<prefix>-Full Planset/` (`CIP-TYP-Full Planset`, `Project-<code>-Full Planset`; Bob, chat,
+`Fast_Drawings/rev<X>/<prefix>-Full Planset/` (`CIP-TYP-Full Planset`, `Project-<code>-Full Planset`; Bob, chat,
 2026-11-17; the folder was `combined` before). Seven drawings, no data sheets. A convenience copy, not a document.
 
 ## First time, and after the model pin changes
@@ -220,7 +234,7 @@ with no basis.
 ## The whole-drawing tools (kept)
 
 - A whole drawing in one go: `<generator> --fast --target typical|project --request "<words>"` writes
-  `<DOC>-<base>-fast-<nnn>/` with a row in `Fast_Drawings/fast-log.md`. `--preview` writes a gitignored preview for
+  `Fast_Drawings/rev<X>/<DOC>/<DOC>-<base>-fast-<nnn>/` with a row in `Fast_Drawings/fast-log.md`. `--preview` writes a gitignored preview for
   your own look.
 - `plan-set-reference/split_fast_sheets.py` breaks a whole-drawing fast drawing that already exists into one PDF and
   DXF per sheet inside its own fast folder (`uv run --no-project --with ezdxf --with pymupdf python ...`).

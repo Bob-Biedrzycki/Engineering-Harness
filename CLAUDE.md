@@ -377,14 +377,17 @@ file) are in the skill `.claude/skills/drawing-revise`; the rules are below.
   `edit <typical|project> <SET> [<SET> ...] --request "<words>"` (or `--all`) redraws every sheet the edit changed
   as its next sheet version (still built from the whole drawing in memory), with a revision cloud round what changed
   since that sheet's previous version and the version's FAST number in the delta, puts those pages into the drawing's
-  set so that `Fast_Drawings/<DOC-ID>/` holds only its latest set PDF (no sheet is kept as a file; the sheet records
+  set so that `Fast_Drawings/rev<X>/<DOC-ID>/` holds only its latest set PDF (no sheet is kept as a file; the sheet records
   are out of sight in `<level>/_work/plan-set-sheets/`; Bob, chat, 2026-11-18: "just the latest version of each
   individual plan set in the fast drawings folder"), and writes
-  `<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf` with the changed sheets listed on its index page and a row
-  in that folder's `edit-log.md`. It writes the plan set or says `PLAN SET NOT WRITTEN`; nothing is left part-way.
+  `Fast_Drawings/rev<X>/<prefix>-Full Planset/<prefix>-PLAN-SET-fast-<nnn>.pdf` with the changed sheets listed on its
+  index page and a row in that folder's `edit-log.md`. `rev<X>` is the model revision the output was drawn from: the
+  scripts read it from the model pin and sort every output themselves, and nobody picks or moves a folder by hand
+  (Bob, chat, 2026-12-08: "organize ... Fast_Drawings by the Rev model that they were produced from"; "The scripts
+  that generate them should do it automatically"). It writes the plan set or says `PLAN SET NOT WRITTEN`; nothing is left part-way.
   The single-sheet commands (`sheet`, `changed`, `set`, `combine`, `status`) are kept for a look at one piece. The whole
   drawing in one go is still there (a generator with `--fast --target typical|project --request "<words>"`, Bob,
-  chat, 2026-11-16, into `<DOC-ID>-<base>-fast-<nnn>/`, logged in `Fast_Drawings/fast-log.md`). All of it is
+  chat, 2026-11-16, into `rev<X>/<DOC-ID>/<DOC-ID>-<base>-fast-<nnn>/`, logged in `Fast_Drawings/fast-log.md`). All of it is
   gitignored, never overwritten and checked against DRF-FACE-001 on the way out; like `--preview` and a P&ID fast
   edit, none of it is a filed revision. Filing is the whole drawing, `drawing-revise`, on Bob's word, explained first.
 - `--preview` writes to `<project>/03_Working_Design/Fast_Edits/preview/` (gitignored) for the agent's own
