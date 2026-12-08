@@ -8,7 +8,7 @@
 # or a model. The lists and the model take their tags from the P&ID; the P&ID is the one source (hard rule 8).
 meta:
   owner: "<project engineer>"
-  revision: 1
+  revision: 2
   basis: >-
     ISA-5.1-2022 Instrumentation and Control Symbols and Identification (identification letters, loop numbers,
     suffixes; harness/knowledge/Design Standards.md); CPME practice for equipment, line items and lines, which
@@ -88,7 +88,7 @@ line_item_tags:
     line they sit on, in P&ID reading order, one sequence per code. They do not take loop numbers.
   codes:
     HV: manual valve (isolation, drain, vent, bypass); drawn earlier as ISO
-    CHK: check valve
+    CV: check valve; CHK in this rule before 2026-12-07 (Bob, chat, 2026-12-07)
     STR: strainer
     TRAP: steam trap
     AAV: automatic air vent
@@ -96,7 +96,9 @@ line_item_tags:
     VB: vacuum breaker
     RPZ: reduced pressure zone backflow preventer
     SG: sight glass
-  basis: "CPME practice. Designation: harness, Bob, chat, 2026-10-30"
+  basis: >-
+    CPME practice. Designation: harness, Bob, chat, 2026-10-30. Check valve code CV, not CHK: Bob, chat,
+    2026-12-07, "Change the company wide rule to be CV instead of CHK".
 
 # ---------------------------------------------------------------------------------------------
 # Lines
