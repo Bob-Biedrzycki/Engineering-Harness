@@ -40,7 +40,7 @@ flow diagram generators, or a plan set during a model fast edit, and you do not 
 - `<project>/03_Working_Design/CAD/` — build123d source, one folder per model (`<project>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/`,
   with its own `piping/<line_no>/` and frame), and the drawing generators in
   `<project>/03_Working_Design/CAD/06_Drawings/Generators/`. Generated STEP/DXF are derived output, written to
-  a build's files, kept by kind under `rev<X>/` (CLAUDE.md "One build series"), and `<project>/_work/preview/`; a hand-off is filed
+  a build's files, kept by kind under `rev<X>/<DOC-ID>-<build>/` (CLAUDE.md "One build series"), and `<project>/_work/preview/`; a hand-off is filed
   under `<project>/06_Issued_Revisions/Models/` or `<project>/06_Issued_Revisions/Drawings/`.
 - Layout options (step 4a, skid layout): two or three, each with footprint, access and
   drainability notes, for the engineer to choose at Gate 2.

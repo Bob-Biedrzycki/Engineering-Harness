@@ -320,8 +320,8 @@ def _latest_runs(kind_folders) -> list[Path]:
     or a list of them)."""
     folders = [kind_folders] if isinstance(kind_folders, Path) else list(kind_folders)
     runs: dict[str, list[Path]] = {}
-    for run in (r for f in folders for r in f.glob("rev*/*/*")):
-        if run.is_dir() and re.fullmatch(r"rev[A-Z]{1,2}", run.parent.parent.name) \
+    for run in (r for f in folders for s in ("rev*", "first") for r in f.glob(f"{s}/*/*")):
+        if run.is_dir() and re.fullmatch(r"rev[A-Z]{1,2}|first", run.parent.parent.name) \
                 and re.search(r"-fast-\d{3}$", run.name):
             runs.setdefault(run.parent.name, []).append(run)
     out = []

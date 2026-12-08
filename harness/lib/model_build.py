@@ -113,9 +113,10 @@ def _read_only(p: Path) -> None:
 
 def land(build: rp.Build) -> rp.Build:
     """File a finished build's working files where they belong (rp.BUILD_LANDING): every file in the staging folder
-    is moved to the template folder for its kind, under rev<X>/, named <DOC-ID>-<build>-<name>, and made read-only,
-    so nothing run later can change a build that is kept. Nothing is overwritten: a name already there stops the
-    run before anything moves. The staging folder is removed. Returns the build as kept."""
+    is moved to the template folder for its kind, into the build's own folder rev<X>/<DOC-ID>-<build>/, named
+    <DOC-ID>-<build>-<name> (the step logs as that folder's logs/), and made read-only, so nothing run later can
+    change a build that is kept. Nothing is overwritten: a name already there stops the run before anything moves.
+    The staging folder is removed. Returns the build as kept."""
     if build.stage is None:
         return build
     kept = rp.Build(build.name, build.doc_id, build.working, build.home)
@@ -134,22 +135,25 @@ def land(build: rp.Build) -> rp.Build:
 def keep_build(build: rp.Build) -> rp.Build:
     """land, for the tools: when the build's number was taken while it was being written (two sessions started a
     build in the same moment), the staged build takes the next free number first, so it is kept and nothing is
-    overwritten. Files that carry the build's name (the fast GLB) and the summary's `build` are renamed with it."""
+    overwritten. Files that carry the build's name (the fast GLB), the summary's `build` and log paths, and the
+    heading of the notes carried to acceptance are renamed with it."""
     if build.stage is None:
         return build
     kept = rp.Build(build.name, build.doc_id, build.working, build.home)
-    if any(kept.landed(p.name).exists() for p in build.stage.iterdir()):
+    if any(d.exists() for d in kept.folders()) or any(kept.landed(p.name).exists() for p in build.stage.iterdir()):
         kind = "fast" if "-fast-" in build.name else "full"
         stem = rp.build_series(build.name)
         new = new_build(kind, None if stem == "first" else stem[3:])
         for p in list(build.stage.iterdir()):
             if build.name in p.name:
                 p.rename(p.with_name(p.name.replace(build.name, new.name)))
-        summary = build.stage / "iterate-summary.json"
-        if summary.is_file():
-            # the build's name wherever the summary holds it: `build` and each step's kept log path
-            summary.write_text(summary.read_text(encoding="utf-8").replace(build.name, new.name),
-                               encoding="utf-8", newline="\n")
+        for named in ("iterate-summary.json", "carried-to-acceptance.md"):
+            # the build's name wherever these hold it: the summary's `build` and each step's kept log path, and the
+            # heading of the notes carried to acceptance
+            f = build.stage / named
+            if f.is_file():
+                f.write_text(f.read_text(encoding="utf-8").replace(build.name, new.name),
+                             encoding="utf-8", newline="\n")
         build.stage.rename(new.stage)
         print(f"model_build: build number {build.name} was taken while this build ran; it is kept as {new.name}",
               flush=True)

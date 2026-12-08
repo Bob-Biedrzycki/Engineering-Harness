@@ -38,9 +38,10 @@ class JobLevelStore(unittest.TestCase):
 
     def test_work_folders_excluded_in_every_project(self):
         for p in ("job/_work/drive-root.txt", "job/Project-X/_work/a.bin",
-                  "job/Project-X/03_Working_Design/CAD/01_Skid_Model/revB/M-revB-full-001.step",
-                  "job/Project-X/03_Working_Design/CAD/01_Master_Assembly/first/M-first-full-001.glb",
-                  "job/Project-X/03_Working_Design/BOM/01_Master_BOM/revA/M-revA-full-001-bom-model.csv",
+                  "job/Project-X/03_Working_Design/CAD/01_Skid_Model/revB/M-revB-full-001/M-revB-full-001.step",
+                  "job/Project-X/03_Working_Design/CAD/01_Skid_Model/revB/M-revB-full-001/logs/lists.log",
+                  "job/Project-X/03_Working_Design/CAD/01_Master_Assembly/first/M-first-full-001/M-first-full-001.glb",
+                  "job/Project-X/03_Working_Design/BOM/01_Master_BOM/revA/M-revA-full-001/M-revA-full-001-bom-model.csv",
                   "job/Project-X/03_Working_Design/CAD/06_Drawings/Tanks/revC/X-TNK-001/a.pdf",
                   "job/Project-X/03_Working_Design/PID/01_Native/revA-fast-001/a.pdf"):
             self.assertTrue(D.excluded(p, self.cfg), p)

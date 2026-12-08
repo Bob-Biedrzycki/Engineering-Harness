@@ -268,7 +268,7 @@ job/
     03_Working_Design/   CAD/<MODEL-FOLDER>/<MODEL-ID>/ (build123d source; <MODEL-FOLDER> is the template's
                          01_Master_Assembly under the job's own name, job/job.yaml), 05_Purchased_Components/
                          (project-only components), 06_Drawings/Generators/, 09_Presentation/;
-                         a model build's files, each in the folder for its kind under rev<X>/ (gitignored;
+                         a model build's files, each in the folder for its kind under rev<X>/<DOC-ID>-<build>/ (gitignored;
                          "Work cycle"); PID/02_Tag_Lists/ (the six
                          P&ID lists, CSV);
                          PID/01_Native/ (P&ID fast edits, gitignored, pid-fast-edit); BOM/; Electrical_Controls/
@@ -483,7 +483,7 @@ OVERWRITE DESIGNS. THEY MUST BE LABELED AS REVISIONS.")
   the next letter, filed when Bob accepts it ("Work cycle"); until then it is a
   numbered fast build. The filing scripts check that the next revision's folder does
   not exist yet, and stop if it does.
-- A build's files (kept by kind under `rev<X>/`, "Work cycle") and `<project>/_work/` are
+- A build's files (kept by kind under `rev<X>/<DOC-ID>-<build>/`, "Work cycle") and `<project>/_work/` are
   working copies. Bob looks at fast builds as working copies, and each is named as one
   ("working copy only, not filed"); a working copy is never called the design or sent
   out. Builds are numbered and never overwritten, so looking at one needs no filing
@@ -652,25 +652,28 @@ Model work runs in **three tiers** (CPME practice; Bob, chat, 2026-10-02), one s
 files will land where they should be. The folder structure is straight forward and should be used appropriately.").
 All model editing is in `<project>/03_Working_Design/`. The source is `CAD/<MODEL-FOLDER>/<MODEL-ID>/`. A build is
 numbered `rev<X>-fast-<nnn>` or `rev<X>-full-<nnn>` (`<X>` the last filed revision, one counter per letter for both
-kinds). It is not a folder: `model_iterate.py` writes it in `<project>/_work/build-stage/` and then keeps every file
-read-only in the template folder for its kind, under `rev<X>/`, named `<DOC-ID>-<build>-<name>` (`rp.BUILD_LANDING`;
-`mb.land`):
+kinds). `model_iterate.py` writes it in `<project>/_work/build-stage/` and then keeps every file read-only in the
+template folder for its kind, under `rev<X>/`, inside the build's own folder `<DOC-ID>-<build>/`, named
+`<DOC-ID>-<build>-<name>` (`rp.BUILD_LANDING`; `mb.land`). Nothing of a build is loose in a `rev<X>/` folder: each
+holds one folder per build (Bob, chat, 2026-12-08: "keep everything in folders. It's crazy that folders were made and
+used for some things, but not everything."), and the step logs are `logs/` inside the model's build folder:
 
 | Kind of file | Kept in (under `03_Working_Design/`) |
 |---|---|
-| The model (GLB, STEP), its manifest, layout note, list delta, build summary, notes for acceptance, step logs | `CAD/<MODEL-FOLDER>/rev<X>/` |
-| Model BOM | `BOM/01_Master_BOM/rev<X>/` |
-| Clamp schedule, fittings by spool | `BOM/03_Piping_Valves_Fittings/rev<X>/` |
-| Spool list, weld map, piping cut list, piping mass | `CAD/04_Piping/Spools/rev<X>/` |
-| Routing report | `CAD/04_Piping/Routes/rev<X>/` |
-| Pipe support calc | `CAD/04_Piping/Supports/rev<X>/` |
-| Frame cut list, frame weld map | `CAD/03_Fabricated_Parts/Frame/rev<X>/` |
+| The model (GLB, STEP), its manifest, layout note, list delta, build summary, notes for acceptance, step logs | `CAD/<MODEL-FOLDER>/rev<X>/<DOC-ID>-<build>/` |
+| Model BOM | `BOM/01_Master_BOM/rev<X>/<DOC-ID>-<build>/` |
+| Clamp schedule, fittings by spool | `BOM/03_Piping_Valves_Fittings/rev<X>/<DOC-ID>-<build>/` |
+| Spool list, weld map, piping cut list, piping mass | `CAD/04_Piping/Spools/rev<X>/<DOC-ID>-<build>/` |
+| Routing report | `CAD/04_Piping/Routes/rev<X>/<DOC-ID>-<build>/` |
+| Pipe support calc | `CAD/04_Piping/Supports/rev<X>/<DOC-ID>-<build>/` |
+| Frame cut list, frame weld map | `CAD/03_Fabricated_Parts/Frame/rev<X>/<DOC-ID>-<build>/` |
 
 No build overwrites another, and each has a row in `CAD/<MODEL-FOLDER>/build-log.md` naming the checks that ran. Code
 reaches a build through `rp.build("<build>") / "<plain name>"`, `rp.builds()` and `rp.current_build()`, never by a
 typed path. A revision is filed from a full build, and its `revisions.csv` rows name that build. There is no `Builds`
 folder and no `Fast_Edits` folder: both were retired on 2026-12-08 and what they held was moved to these places, each
-move in `Registers/path-crosswalk.csv`. `<MODEL-FOLDER>` is the template's `CAD/01_Master_Assembly` under the job's own
+move in `Registers/path-crosswalk.csv`; the builds kept loose under `rev<X>/` that morning were grouped into their
+own folders the same day, recorded the same way. `<MODEL-FOLDER>` is the template's `CAD/01_Master_Assembly` under the job's own
 name for its design group (`model_folder` in `job/job.yaml`, `rp.MODEL_FOLDER`; Bob, chat, 2026-12-08: "at the company
 level 01 should apply to whatever the design group is").
 

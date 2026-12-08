@@ -69,7 +69,7 @@ class JobLevelModel(unittest.TestCase):
         self.assertEqual(o["build"], "none")
         self.assertEqual(Path(o["home"]), self.root)
         self.assertEqual(Path(o["bom"]), rp.TYPICAL_WORKING / "BOM" / "01_Master_BOM" / "none"
-                         / "M-1-X-none-bom-model.csv")
+                         / "M-1-X-none" / "M-1-X-none-bom-model.csv")
         self.assertEqual(Path(o["filed"]), rp.JOB_ISSUED / "Models" / "M-1")
         self.assertEqual(Path(o["rules"]), rp.JOB_DESIGN_RULES)
         self.assertEqual(Path(o["data"]), (self.root / "_lists" / "A").resolve())

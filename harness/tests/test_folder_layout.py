@@ -135,7 +135,8 @@ class FolderLayout(unittest.TestCase):
     def test_build_and_drawing_working_copies_need_no_row(self):
         # where the harness tools keep a build's files and working drawings, in a project and in the typicals folder
         for lvl in (PROJ, TYP):
-            for d in ("BOM/01_Master_BOM/revA", "CAD/04_Piping/Spools/first", "CAD/03_Fabricated_Parts/Frame/revB",
+            for d in ("BOM/01_Master_BOM/revA/M-1-revA-fast-001", "CAD/04_Piping/Spools/first/M-1-first-full-001",
+                      "CAD/03_Fabricated_Parts/Frame/revB", "CAD/01_Master_Assembly/revA/M-1-revA-fast-001/logs",
                       "CAD/03_Fabricated_Parts/Frame/Weld_Samples", "CAD/06_Drawings/Tanks/revC/X-TNK-001/run"):
                 (self.root / lvl / "03_Working_Design" / d).mkdir(parents=True, exist_ok=True)
         (self.root / PROJ / "03_Working_Design/CAD/04_Piping/Spools/loose").mkdir()

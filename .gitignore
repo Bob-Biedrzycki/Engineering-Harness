@@ -22,7 +22,8 @@ desktop.ini
 # _work/ also holds the derived lists-viewer.xlsx (rebuild: harness/scripts/build_lists_workbook.ps1).
 # Working copies kept inside the template folders (Bob, 2026-12-08; harness/lib/repo_paths.py BUILD_LANDING,
 # fast_drawings, PID_FAST_EDITS, WELD_SAMPLES; the same list is harness/lib/drive_rules.py WORKING_COPIES): a model
-# build's files by kind under rev<X>/ (first/ before Rev A), working drawings by kind under rev<X>/, P&ID fast edits.
+# build's files by kind under rev<X>/ (first/ before Rev A), each build in its own <DOC-ID>-<build>/ folder there,
+# working drawings by kind under rev<X>/, P&ID fast edits.
 # Working copies, not revisions; never committed or pushed.
 job/*/03_Working_Design/CAD/01_*/rev[A-Z]*/
 job/*/03_Working_Design/CAD/01_*/first/

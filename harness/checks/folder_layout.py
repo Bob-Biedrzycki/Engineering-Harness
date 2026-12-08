@@ -93,7 +93,8 @@ MAP = (
 
 
 # Where the harness tools keep working copies inside the template folders, in every job (harness/lib/repo_paths.py:
-# BUILD_LANDING, a model build's files by kind under rev<X>/ or first/; DRAWING_FOLDERS, working drawings by kind
+# BUILD_LANDING, a model build's files by kind under rev<X>/ or first/, each build in its own <DOC-ID>-<build>/
+# folder; DRAWING_FOLDERS, working drawings by kind
 # under rev<X>/; WELD_SAMPLES; PID_FAST_EDITS). Relative to a level's 03_Working_Design; the parent folders are
 # listed because the typicals folder holds only the folders it uses, so they are not template folders there.
 def _working() -> tuple:

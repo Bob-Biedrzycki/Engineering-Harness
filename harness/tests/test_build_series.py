@@ -2,7 +2,8 @@
 new_build, land, find_build, log_row, zip_earlier_steps; Bob, chat, 2026-11-12 and 2026-12-08).
 
 Every build, fast or full, has a number that is never reused, and its files are kept by kind in the template folders
-(BOM/, CAD/04_Piping, CAD/03_Fabricated_Parts/Frame, the model's own folder), never overwritten. Scratch folders
+(BOM/, CAD/04_Piping, CAD/03_Fabricated_Parts/Frame, the model's own folder), each in the build's own folder
+rev<X>/<DOC-ID>-<build>/ (Bob, chat, 2026-12-08), never overwritten. Scratch folders
 only. Stdlib unittest:
 
     .\\harness\\tools\\venv\\Scripts\\python.exe -m unittest discover -s harness\\tests -v
@@ -71,17 +72,20 @@ class Landing(Scratch):
         self.assertEqual(b / "bom-model.csv", self.stage / "revA-full-001" / "bom-model.csv")   # while it is written
         kept = mb.land(b)
         w, pre = self.working, "M-1-revA-full-001"
-        want = {"M-1.step": self.home / "revA" / f"{pre}.step", "M-1.glb": self.home / "revA" / f"{pre}.glb",
-                "manifest.json": self.home / "revA" / f"{pre}-manifest.json",
-                "iterate-summary.json": self.home / "revA" / f"{pre}-iterate-summary.json",
-                "logs": self.home / "revA" / f"{pre}-logs",
-                "bom-model.csv": w / "BOM" / "01_Master_BOM" / "revA" / f"{pre}-bom-model.csv",
-                "clamp-schedule.csv": w / "BOM" / "03_Piping_Valves_Fittings" / "revA" / f"{pre}-clamp-schedule.csv",
-                "spool-list.csv": w / "CAD" / "04_Piping" / "Spools" / "revA" / f"{pre}-spool-list.csv",
-                "routing-report.csv": w / "CAD" / "04_Piping" / "Routes" / "revA" / f"{pre}-routing-report.csv",
-                "pipe-support-calc.md": w / "CAD" / "04_Piping" / "Supports" / "revA" / f"{pre}-pipe-support-calc.md",
-                "cut-list-frame.csv": w / "CAD" / "03_Fabricated_Parts" / "Frame" / "revA" / f"{pre}-cut-list-frame.csv",
-                "frame-weld-map.csv": w / "CAD" / "03_Fabricated_Parts" / "Frame" / "revA" / f"{pre}-frame-weld-map.csv"}
+        self.assertEqual(rp.Build("revA-full-001", "M-1", w, self.home).dir_name, pre)
+        mdl = self.home / "revA" / pre                       # the build's own folder, in each template folder
+        frame = w / "CAD" / "03_Fabricated_Parts" / "Frame" / "revA" / pre
+        want = {"M-1.step": mdl / f"{pre}.step", "M-1.glb": mdl / f"{pre}.glb",
+                "manifest.json": mdl / f"{pre}-manifest.json",
+                "iterate-summary.json": mdl / f"{pre}-iterate-summary.json",
+                "logs": mdl / "logs",
+                "bom-model.csv": w / "BOM" / "01_Master_BOM" / "revA" / pre / f"{pre}-bom-model.csv",
+                "clamp-schedule.csv": w / "BOM" / "03_Piping_Valves_Fittings" / "revA" / pre / f"{pre}-clamp-schedule.csv",
+                "spool-list.csv": w / "CAD" / "04_Piping" / "Spools" / "revA" / pre / f"{pre}-spool-list.csv",
+                "routing-report.csv": w / "CAD" / "04_Piping" / "Routes" / "revA" / pre / f"{pre}-routing-report.csv",
+                "pipe-support-calc.md": w / "CAD" / "04_Piping" / "Supports" / "revA" / pre / f"{pre}-pipe-support-calc.md",
+                "cut-list-frame.csv": frame / f"{pre}-cut-list-frame.csv",
+                "frame-weld-map.csv": frame / f"{pre}-frame-weld-map.csv"}
         for name, path in want.items():
             self.assertEqual(kept / name, path, name)
             self.assertTrue(path.exists(), name)
@@ -89,12 +93,21 @@ class Landing(Scratch):
         self.assertFalse((self.stage / "revA-full-001").exists())
         self.assertEqual(sorted(kept.files()), sorted(want.values()))
         self.assertEqual(rp.build("revA-full-001"), kept)
+        # nothing of a build is loose in a rev<X> folder: each holds only build folders
+        for d in [self.home / "revA"] + [w / f / "revA" for f in rp.BUILD_FOLDERS]:
+            self.assertEqual([p.name for p in d.iterdir()], [pre], d)
+
+    def test_a_loose_file_in_a_rev_folder_is_not_a_build(self):
+        (self.home / "revA").mkdir(parents=True)
+        (self.home / "revA" / "M-1-revA-fast-004-manifest.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(rp.builds(), [])
 
     def test_a_fast_build_model_keeps_its_name(self):
         kept = self.make("revB-fast-007", "M-1-revB-fast-007.glb", "carried-to-acceptance.md")
-        self.assertTrue((self.home / "revB" / "M-1-revB-fast-007.glb").is_file())
-        self.assertTrue((self.home / "revB" / "M-1-revB-fast-007-carried-to-acceptance.md").is_file())
-        self.assertEqual(kept / "M-1-revB-fast-007.glb", self.home / "revB" / "M-1-revB-fast-007.glb")
+        d = self.home / "revB" / "M-1-revB-fast-007"
+        self.assertTrue((d / "M-1-revB-fast-007.glb").is_file())
+        self.assertTrue((d / "M-1-revB-fast-007-carried-to-acceptance.md").is_file())
+        self.assertEqual(kept / "M-1-revB-fast-007.glb", d / "M-1-revB-fast-007.glb")
 
     def test_a_kept_build_is_read_only_and_never_overwritten(self):
         kept = self.make("revA-full-001", "bom-model.csv")
@@ -157,7 +170,7 @@ class Repairs(Scratch):
 
     def test_where_names_a_kept_build_outside_the_repo(self):
         kept = self.make("revA-fast-001", "bom-model.csv")      # the scratch folder is not under the repo
-        self.assertTrue(kept.where().endswith("/revA/M-1-revA-fast-001*"), kept.where())
+        self.assertTrue(kept.where().endswith("/revA/M-1-revA-fast-001/"), kept.where())
         self.assertIn(str(self.stage / "revA-fast-002"), self.staged("revA-fast-002").where())
 
     def test_a_build_is_not_a_path(self):
@@ -172,13 +185,16 @@ class Repairs(Scratch):
         self.make("revA-fast-001", "bom-model.csv")
         b = self.staged("revA-fast-001", "bom-model.csv", "M-1-revA-fast-001.glb")
         (b.stage / "iterate-summary.json").write_text(
-            '{"build": "revA-fast-001", "steps": {"lists": {"log": "x/revA/M-1-revA-fast-001-logs/lists.log"}}}',
+            '{"build": "revA-fast-001", "steps": {"lists": {"log": "x/revA/M-1-revA-fast-001/logs/lists.log"}}}',
             encoding="utf-8")
+        (b.stage / "carried-to-acceptance.md").write_text("# Carried to acceptance: revA-fast-001\n", encoding="utf-8")
         kept = mb.keep_build(b)
         self.assertEqual(kept.name, "revA-fast-002")
         text = (kept / "iterate-summary.json").read_text(encoding="utf-8")
         self.assertNotIn("revA-fast-001", text)
-        self.assertIn("M-1-revA-fast-002-logs/lists.log", text)
+        self.assertIn("M-1-revA-fast-002/logs/lists.log", text)
+        self.assertEqual((kept / "carried-to-acceptance.md").read_text(encoding="utf-8"),
+                         "# Carried to acceptance: revA-fast-002\n")
         self.assertTrue((kept / f"M-1-{kept.name}.glb").is_file())      # what model_iterate --fast prints to view
         self.assertTrue((kept / "logs" / "lists.log").is_file())
 
@@ -201,7 +217,7 @@ class NewBuild(Scratch):
         new = mb.new_build("full", None)
         self.assertEqual(new.name, "first-full-001")
         self.assertEqual(rp.Build(new.name, "M-1", self.working, self.home) / "manifest.json",
-                         self.home / "first" / "M-1-first-full-001-manifest.json")
+                         self.home / "first" / "M-1-first-full-001" / "M-1-first-full-001-manifest.json")
 
     def test_new_build_is_not_made(self):
         self.make("revA-full-001")

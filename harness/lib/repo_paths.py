@@ -217,11 +217,14 @@ def build_key(name: str) -> tuple | None:
 
 # Where a model build's files are kept (Bob, chat, 2026-12-08: "Please make sure the drawings/models/and appropriate
 # files will land where they should be. The folder structure is straight forward and should be used appropriately";
-# his answer "Split by type"). A build is not a folder: each file it writes lands in the template folder for its
-# kind, under rev<X>/ (<X> the filed revision the build starts from; `first` before Rev A), named
-# <DOC-ID>-<build>-<name> (the model itself <DOC-ID>-<build>.glb / .step), so a build is found in every folder by its
-# number. First match of the file's name wins; anything not listed (the model, manifest, layout note, list delta,
-# build summary, logs) lands with the model in CAD/<MODEL_FOLDER>/. Folders are relative to 03_Working_Design.
+# his answer "Split by type"). Each file a build writes lands in the template folder for its kind, under rev<X>/
+# (<X> the filed revision the build starts from; `first` before Rev A), inside the build's own folder
+# <DOC-ID>-<build>/ (Bob, chat, 2026-12-08: "keep everything in folders. It's crazy that folders were made and used
+# for some things, but not everything"), named <DOC-ID>-<build>-<name> (the model itself <DOC-ID>-<build>.glb /
+# .step), so a file taken out of its folder still says which document and build it is. The step logs are the folder
+# logs/ inside the model's build folder. First match of the file's name wins; anything not listed (the model,
+# manifest, layout note, list delta, build summary, logs) lands with the model in CAD/<MODEL_FOLDER>/. Folders are
+# relative to 03_Working_Design.
 BUILD_LANDING = (
     ("bom-model", "BOM/01_Master_BOM"),
     ("clamp-schedule", "BOM/03_Piping_Valves_Fittings"),
@@ -246,11 +249,16 @@ def build_series(name: str) -> str:
 class Build:
     """One build of a model, by name (rev<X>-fast-<nnn> / rev<X>-full-<nnn>). `build / "<name>"` is where the build's
     file <name> is: in the staging folder while model_iterate.py is still writing the build (`stage`), afterwards in
-    the template folder for its kind (BUILD_LANDING). <name> is the plain name the model writes (bom-model.csv,
-    manifest.json, <DOC-ID>.step, logs), never the landed name."""
+    the build's folder <DOC-ID>-<build>/ under rev<X>/ in the template folder for its kind (BUILD_LANDING). <name> is
+    the plain name the model writes (bom-model.csv, manifest.json, <DOC-ID>.step, logs), never the landed name."""
 
     def __init__(self, name: str, doc_id: str, working: Path, home: Path, stage: Path | None = None):
         self.name, self.doc_id, self.working, self.home, self.stage = name, doc_id, Path(working), Path(home), stage
+
+    @property
+    def dir_name(self) -> str:
+        """<DOC-ID>-<build>: the build's own folder under rev<X>/ in every template folder it writes to."""
+        return f"{self.doc_id}-{self.name}"
 
     def landed_name(self, name: str) -> str:
         if name.startswith(self.doc_id):
@@ -263,24 +271,24 @@ class Build:
         kind = name[len(self.doc_id):].lstrip("-") if name.startswith(self.doc_id) else name
         if kind.startswith(self.name):           # a name already landed (<DOC-ID>-<build>-spool-list.csv)
             kind = kind[len(self.name):].lstrip("-")
-        folder =next((self.working / f for stem, f in BUILD_LANDING if kind.startswith(stem)), self.home)
-        return folder / build_series(self.name) / self.landed_name(name)
+        if kind == "logs":                       # the step logs: logs/ inside the model's build folder
+            return self.home / build_series(self.name) / self.dir_name / "logs"
+        folder = next((self.working / f for stem, f in BUILD_LANDING if kind.startswith(stem)), self.home)
+        return folder / build_series(self.name) / self.dir_name / self.landed_name(name)
 
     def __truediv__(self, name) -> Path:
         return self.stage / str(name) if self.stage is not None else self.landed(str(name))
 
     def folders(self) -> list[Path]:
-        """Every rev<X> folder that can hold a file of this build (the model's first)."""
+        """The build's own folder in every template folder that can hold a file of it (the model's first)."""
         s = build_series(self.name)
-        return [self.home / s] + [self.working / f / s for f in BUILD_FOLDERS]
+        return [self.home / s / self.dir_name] + [self.working / f / s / self.dir_name for f in BUILD_FOLDERS]
 
     def files(self) -> list[Path]:
         """Every file and folder of the build as kept (landed), the model's folder first."""
         if self.stage is not None:
             return sorted(self.stage.iterdir()) if self.stage.is_dir() else []
-        pre = f"{self.doc_id}-{self.name}"
-        return [p for d in self.folders() if d.is_dir() for p in sorted(d.iterdir())
-                if p.name == pre or p.name.startswith((pre + "-", pre + "."))]
+        return [p for d in self.folders() if d.is_dir() for p in sorted(d.iterdir())]
 
     def exists(self) -> bool:
         return self.stage.is_dir() if self.stage is not None else bool(build_key(self.name)) and bool(self.files())
@@ -288,11 +296,11 @@ class Build:
     is_dir = exists          # a reader that asked "is the build folder there" asks whether the build is there
 
     def where(self) -> str:
-        """Where to look, for a message: the staging folder, or the model's rev<X> folder and the build's prefix."""
+        """Where to look, for a message: the staging folder, or the build's folder beside the model."""
         if self.stage is not None:
             return rel(self.stage) if REPO in Path(self.stage).resolve().parents else str(self.stage)
-        d = self.home / build_series(self.name)
-        return f"{rel(d) if REPO in d.resolve().parents else d.as_posix()}/{self.doc_id}-{self.name}*"
+        d = self.home / build_series(self.name) / self.dir_name
+        return f"{rel(d) if REPO in d.resolve().parents else d.as_posix()}/"
 
     def __str__(self) -> str:
         return str(self.stage) if self.stage is not None else self.name
@@ -310,9 +318,10 @@ class Build:
 def build_names(doc_id: str, home: Path, stage_root: Path | None = None, kind: str | None = None) -> list[str]:
     """The names of every build of document `doc_id` kept under `home` (and still staged under `stage_root`), oldest
     first; kind "fast" or "full" for one kind only."""
-    pat = re.compile(rf"^{re.escape(doc_id)}-((?:rev[A-Z]+|first)-(?:fast|full)-\d{{3}})(?:[-.]|$)")
+    pat = re.compile(rf"^{re.escape(doc_id)}-((?:rev[A-Z]+|first)-(?:fast|full)-\d{{3}})$")   # a build's own folder
     names = {m.group(1) for d in (home.iterdir() if home.is_dir() else ()) if d.is_dir() and
-             (d.name == "first" or re.fullmatch(r"rev[A-Z]+", d.name)) for p in d.iterdir() if (m := pat.match(p.name))}
+             (d.name == "first" or re.fullmatch(r"rev[A-Z]+", d.name))
+             for p in d.iterdir() if (m := pat.match(p.name)) and p.is_dir()}
     if stage_root is not None and stage_root.is_dir():
         names |= {p.name for p in stage_root.iterdir() if p.is_dir() and build_key(p.name)}
     return sorted((n for n in names if kind is None or f"-{kind}-" in n), key=build_key)

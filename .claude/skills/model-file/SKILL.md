@@ -13,7 +13,7 @@ refuses a build that is incomplete, failed a check, or is older than its
 source.
 
 **Which build** (Bob, chat, 2026-11-12: one numbered build series). The latest full build,
-`rev<X>-full-<nnn>` (its files kept by kind under `rev<X>/` (CLAUDE.md "One build series"); `rp.current_build()`); `--build rev<X>-full-<nnn>` names another. A fast
+`rev<X>-full-<nnn>` (its files kept by kind under `rev<X>/<DOC-ID>-<build>/` (CLAUDE.md "One build series"); `rp.current_build()`); `--build rev<X>-full-<nnn>` names another. A fast
 build has no STEP and is never filed. The description starts "Filed from build <name>" and every `revisions.csv`
 row's `source` gives the build folder, so a filed revision traces to the build it came from.
 

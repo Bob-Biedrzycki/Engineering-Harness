@@ -37,7 +37,8 @@ def block_begin_index(lines: list[str]) -> int:
     return next((i for i, ln in enumerate(lines) if ln == BLOCK_BEGIN or ln in OLD_BLOCK_BEGINS), -1)
 
 
-# Where the harness tools keep gitignored working copies inside the template folders (model builds by kind, working
+# Where the harness tools keep gitignored working copies inside the template folders (model builds by kind, each
+# build in its own <DOC-ID>-<build>/ folder under rev<X>/ or first/, working
 # drawings, P&ID fast edits: harness/lib/repo_paths.py BUILD_LANDING, DRAWING_FOLDERS, PID_FAST_EDITS). They are never
 # in the Drive store, whatever their size, in every job; the same lines are in .gitignore.
 _WD = "job/*/03_Working_Design"

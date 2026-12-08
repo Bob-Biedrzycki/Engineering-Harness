@@ -1,6 +1,6 @@
 ---
 name: model-iterate
-description: Tier 1 of the skid-model pipeline for the project. One build of the project's skid model (rp.SKID_MODEL_ID, named in job/JOB.md) after every model change - a fast build (takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds STEP, pipe supports, export GLB) - as a new numbered build, each file kept read-only in the template folder for its kind under rev<X>/ (never overwritten). Use after any edit to the model source, component models or the design rules the model reads, before showing anything to Bob. A fast edit is the model only - no tag list edits, no P&ID or line diagram work, no plan sets. Never files, never pushes.
+description: Tier 1 of the skid-model pipeline for the project. One build of the project's skid model (rp.SKID_MODEL_ID, named in job/JOB.md) after every model change - a fast build (takeoffs, interference, envelope, materials, a GLB to look at) or a full build (adds STEP, pipe supports, export GLB) - as a new numbered build, each file kept read-only in the template folder for its kind, in the build's own folder under rev<X>/ (never overwritten). Use after any edit to the model source, component models or the design rules the model reads, before showing anything to Bob. A fast edit is the model only - no tag list edits, no P&ID or line diagram work, no plan sets. Never files, never pushes.
 ---
 
 # Model iterate (tier 1, every build)
@@ -29,11 +29,13 @@ design rules the model reads. Run it as often as you like; it only writes a new 
 
 **One build series** (Bob, chat, 2026-11-12: one numbered, never-overwritten series in place of two build folders;
 "many times it takes 30+ edits to get to the desired result"). Every run, full or `--fast`, makes a new build
-`rev<X>-full-<nnn>` or `rev<X>-fast-<nnn>`. A build is not a folder (Bob, chat, 2026-12-08: the files "land where
+`rev<X>-full-<nnn>` or `rev<X>-fast-<nnn>`. Its files are kept by kind (Bob, chat, 2026-12-08: the files "land where
 they should be" in the template folders): it is written in `<project>/_work/build-stage/` and each file is then
-kept read-only in the folder for its kind under `rev<X>/`, named `<DOC-ID>-<build>-<name>` (the table in CLAUDE.md
-"One build series": the model, summary, notes and logs in `<project>/03_Working_Design/CAD/<MODEL-FOLDER>/rev<X>/`, the lists in `BOM/`,
-`CAD/04_Piping/` and `CAD/03_Fabricated_Parts/Frame/`). Read one with `rp.build("<build>") / "<plain name>"`.
+kept read-only in the folder for its kind, in the build's own folder `rev<X>/<DOC-ID>-<build>/` (Bob, chat,
+2026-12-08: "keep everything in folders"), named `<DOC-ID>-<build>-<name>` (the table in CLAUDE.md
+"One build series": the model, summary, notes and `logs/` in
+`<project>/03_Working_Design/CAD/<MODEL-FOLDER>/rev<X>/<DOC-ID>-<build>/`, the lists in the same-named folder under `BOM/`,
+`CAD/04_Piping/` and `CAD/03_Fabricated_Parts/Frame/`). Nothing of a build is loose in a `rev<X>/` folder. Read one with `rp.build("<build>") / "<plain name>"`.
 `<X>` is the last filed
 model revision the build starts from (`first` before Rev A); `<nnn>` is one counter per letter shared by both kinds
 and starts again at 001 after the next filing. No build overwrites or removes another. Fast edits are the unit of
@@ -56,7 +58,7 @@ STEP itself):
 them). `<CFG>` is `B`, `X` or a switch string such as `E-OPT1-OPT3` (default `B`); a string equal to B or X is
 refused with the right name, and one that is not a row of `job/knowledge/size-range/config-matrix.csv` is refused
 with the reason. Source is `job/Typical-<ID prefix>/03_Working_Design/CAD/<MODEL-FOLDER>/<MODEL-ID>/`, the build is kept by kind under
-`job/Typical-<ID prefix>/03_Working_Design/` the same way (file names start with the document ID, `<MODEL-ID>-<CFG>`), numbered the same way (with the iso, plan, front and side review PNGs), and the rules
+`job/Typical-<ID prefix>/03_Working_Design/` the same way (its folder `<MODEL-ID>-<CFG>-<build>/`) (file names start with the document ID, `<MODEL-ID>-<CFG>`), numbered the same way (with the iso, plan, front and side review PNGs), and the rules
 are the harness and job levels only: `envelope.py` reads `job/design-rules/layout.yaml` `shipping_envelope`. The
 list delta compares against the configuration's rows of `job/Typical-<ID prefix>/03_Working_Design/PID/02_Tag_Lists/<CL|DS>/`. `--fast` needs a filed
 revision of that configuration and skips the P&ID drawing checks. Commands and the model-writing rules:
