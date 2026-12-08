@@ -104,6 +104,13 @@ class FolderGuard(Base):
                       "in this same save.", err)
         self.assertTrue(err.startswith("REFUSED: "))
 
+    def test_removed_path_in_unnamed_folder_passes(self):
+        """Clearing a retired folder: its files are gone from the checkout, and the save that removes them from the
+        repo names them. A removal puts nothing in a folder, so the guard lets it through."""
+        register(self.root)
+        self.passes(T.save_guards, self.save_paths("job/Gone Folder/was-here.txt", FL.REGISTER_REL), "2026-11-23",
+                    root=self.root)
+
     def test_register_row_in_same_save_passes(self):
         register(self.root, PROBE)
         self.passes(T.save_guards, self.save_paths(f"{PROBE}/probe.txt", FL.REGISTER_REL), "2026-11-23", root=self.root)
