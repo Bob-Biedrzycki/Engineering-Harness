@@ -17,7 +17,7 @@ if n.rp.HAS_PROJECT:
     try:
         from skidlib import published_numbers as pub
         HAS_PUB = True
-    except ImportError:   # a project whose model has no published numbers yet (Hot-Water-Set, 2026-12-11)
+    except ImportError:   # a project whose model has no published numbers yet
         pass
 needs_project = unittest.skipUnless(HAS_PUB, "no project model with skidlib/published_numbers.py")
 # builds are gitignored: the build these tests read exists only on a machine that made it, never in CI
