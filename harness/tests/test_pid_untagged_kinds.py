@@ -34,6 +34,11 @@ class UntaggedKinds(unittest.TestCase):
         self.assertTrue(re.match(PC.UNTAGGED_KINDS["guide"], "CG-001"))
         self.assertFalse(re.match(PC.UNTAGGED_KINDS["guide"], "FM-001"))
 
+    def test_tank_leg_bolts_have_their_own_hardware_pattern(self):
+        self.assertRegex("LB-012", PC.UNTAGGED_KINDS["leg-bolt"])
+        self.assertNotRegex("CG-012", PC.UNTAGGED_KINDS["leg-bolt"])
+        self.assertNotRegex("LB-012", PC.UNTAGGED_KINDS["guide"])
+
     def test_cables_and_air_tubes_are_untagged(self):
         # Bob, chat, 2026-12-02: the wiring (WC-nnn) and air tubing (AT-nnn) run in the guides, never P&ID tags
         self.assertTrue(re.match(PC.UNTAGGED_KINDS["cable"], "WC-001"))

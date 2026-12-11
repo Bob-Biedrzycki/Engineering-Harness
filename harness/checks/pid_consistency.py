@@ -38,6 +38,7 @@ UNTAGGED_KINDS = {"frame": r"^FM-\d{3}$", "support": r"^PS-\d{3}$", "plate": r"^
                   # cable and air line guides (brackets, strips and rings that carry instrument cables and air
                   # tubing; Bob, chat, 2026-12-02) are frame hardware like the feet, never P&ID tags: CG-nnn
                   "guide": r"^CG-\d{3}$",
+                  "leg-bolt": r"^LB-\d{3}$",
                   # the wiring and air tubing run in those guides (Bob, chat, 2026-12-02), never P&ID tags:
                   # WC-nnn cables and bundles, AT-nnn air tubes and bundles
                   "cable": r"^(WC|AT)-\d{3}$",

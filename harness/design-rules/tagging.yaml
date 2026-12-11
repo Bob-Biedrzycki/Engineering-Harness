@@ -8,7 +8,7 @@
 # or a model. The lists and the model take their tags from the P&ID; the P&ID is the one source (hard rule 8).
 meta:
   owner: "<project engineer>"
-  revision: 2
+  revision: 3
   basis: >-
     ISA-5.1-2022 Instrumentation and Control Symbols and Identification (identification letters, loop numbers,
     suffixes; harness/knowledge/Design Standards.md); CPME practice for equipment, line items and lines, which
@@ -132,3 +132,19 @@ line_numbers:
   tie_ins: >-
     A battery-limit connection is tagged TP-<line number> (TP-SS-101), the line it ends.
   basis: "CPME practice; ASME B31 and plant practice that a line number holds one size and one spec. Designation: harness, Bob, chat, 2026-10-30"
+
+published_numbers:
+  id: NUM-SEQ-001
+  rule: >-
+    Published fabrication numbers start at one and run sequentially within each family, without gaps or
+    duplicates at acceptance. Spools are numbered per line, pipe welds per spool, and clamp joints globally.
+    Instrument spool clamp joints are numbered per instrument spool and carry its published spool prefix.
+    Pipe support bars form one stem sequence, and their hangers share the stem, with B marking the second
+    hanger when present. Cable guides form one sequence. All plates, including frame plates, share one
+    sequence. Frame members, leg bolts, wire cables, air tubes, feet, battery-limit occurrences, frame welds
+    and support welds each have their own sequence. P&ID tags follow TAG-* and LINE-NUM-001.
+  fast_edits: >-
+    Keep internal build keys and map them to published IDs. Retain mappings through removals and assign
+    new keys after the highest reserved number in the same sequence. At acceptance close gaps, regenerate
+    published outputs and verify the sequences before filing.
+  basis: "CPME practice. Designation: harness, Bob, chat, 2026-12-10."

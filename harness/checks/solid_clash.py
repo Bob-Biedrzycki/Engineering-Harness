@@ -34,6 +34,7 @@ VOL_TOL = 0.01      # in^3 shared before a pair is a clash (touching faces and t
 BOX_TOL = 0.05      # in, box prefilter
 PORT_TOL = 0.10     # in, a port meets a joint / pipe end / port within this
 GAP_TOL = 0.06      # in, solid stand-off across a joint
+GASKET_SEAT_TOL = 0.01  # in, seating distance between the actual gasket solid and either ferrule
 BEARING = {"frame", "support", "plate", "foot"}     # a leveling foot is frame hardware: it bears on the frame
 OPEN_BY_DESIGN = ("drain", "vent", "outlet_atm", "discharge", "test", "plug")
 # a face a model keeps as a reference point (the top of an actuator, a panel door, where a screen pulls out), not
@@ -46,6 +47,21 @@ def _bbox_of_prims(prims, prim_bbox):
     if not bs:
         return None
     return (tuple(min(b[0][k] for b in bs) for k in range(3)), tuple(max(b[1][k] for b in bs) for k in range(3)))
+
+
+def field_port_reason(item, face):
+    return getattr(item, "field_ports", {}).get(face)
+
+
+def weld_fill_endpoints(items):
+    for item in items:
+        for fill in getattr(item, "weld_fill", ()):
+            yield fill["p0"]
+            yield fill["p1"]
+
+
+def gasket_seated(gap_a, gap_b):
+    return all(gap is not None and gap <= GASKET_SEAT_TOL for gap in (gap_a, gap_b))
 
 
 def main() -> int:
@@ -78,11 +94,13 @@ def main() -> int:
 
     # ---- OPEN: every port of a placed part meets something ---------------------------------------------------------
     anchors = [j.point for j in m.joints]
+    anchors.extend(weld_fill_endpoints(m.items.values()))
     for pc in all_pieces:
         for v in pc.geom.values():
             if isinstance(v, tuple) and len(v) == 3 and all(isinstance(c, (int, float)) for c in v):
                 anchors.append(v)
-    face_pts = [(it.key, name, pt) for it in m.items.values() for name, (pt, _d) in it.faces.items()]
+    faces = {it.key: it.faces | getattr(it, "weld_faces", {}) for it in m.items.values()}
+    face_pts = [(key, name, pt) for key, ports in faces.items() for name, (pt, _d) in ports.items()]
     # parts stacked on a tap (root valve, siphon, gauge, thermowell) are joined by `connects`, not by a joint
     partners: dict[str, set] = {}
     for it in m.items.values():
@@ -112,17 +130,21 @@ def main() -> int:
     for it in m.items.values():
         if it.kind in ("tie-in", "reservation") or it.kind in BEARING:
             continue
-        ref = {n for n in it.faces if any(w in n.lower() for w in REFERENCE_FACES)}
+        ports = faces[it.key]
+        ref = {n for n in ports if any(w in n.lower() for w in REFERENCE_FACES)}
         reference += len(ref)
-        joined = ref | {n for n, (p, _d) in it.faces.items()
+        joined = ref | {n for n, (p, _d) in ports.items()
                   if any(V.dist(p, a) <= PORT_TOL for a in anchors)
                   or any(k != it.key and V.dist(p, q) <= PORT_TOL for k, _n, q in face_pts)
                   or any(near_box(k, p) for k in partners.get(it.key, ())) or on_pipe_wall(p)}
-        for name, (pt, d) in it.faces.items():
+        for name, (pt, d) in ports.items():
             if name in joined:
                 continue
             discharge = any(k.startswith(it.key + "-DISCH") for k in m.items)   # its kept-clear discharge route
-            if any(w in name.lower() for w in OPEN_BY_DESIGN):
+            field_reason = field_port_reason(it, name)
+            if field_reason:
+                open_ok.append((it, name, pt, field_reason))
+            elif any(w in name.lower() for w in OPEN_BY_DESIGN):
                 open_ok.append((it, name, pt, "named open"))
             elif it.kind == "valve" and joined and (d is not None and d[2] < -0.7 or "drain valve" in it.note):
                 open_ok.append((it, name, pt, "drain outlet"))
@@ -208,7 +230,7 @@ def main() -> int:
     studded = {it.key: (it, stud_depth[MR.comp_id(it)]) for it in m.items.values() if MR.comp_id(it) in stud_depth}
 
     clashes, gaps, measured, failed, taps, seats, ports_ok = [], [], 0, [], 0, [], []
-    no_cad, no_solid = "", []
+    no_cad, no_solid, gasket_joints = "", [], []
     if not pairs_only:
         try:
             from skidlib import cad
@@ -321,12 +343,11 @@ def main() -> int:
                             if it_k is not None and it_k.kind == "equipment" and MR.step_of(it_k).get("file"):
                                 eq = (it_k, BOLT_T)
                                 break
-                    if pts or eq:
-                        bb = Bnd_Box()
-                        BRepBndLib.Add_s(op.Shape(), bb)
-                        lo, hi = bb.CornerMin(), bb.CornerMax()
-                        lo = (lo.X() / 25.4, lo.Y() / 25.4, lo.Z() / 25.4)
-                        hi = (hi.X() / 25.4, hi.Y() / 25.4, hi.Z() / 25.4)
+                    bb = Bnd_Box()
+                    BRepBndLib.AddOptimal_s(op.Shape(), bb)
+                    lo, hi = bb.CornerMin(), bb.CornerMax()
+                    lo = (lo.X() / 25.4, lo.Y() / 25.4, lo.Z() / 25.4)
+                    hi = (hi.X() / 25.4, hi.Y() / 25.4, hi.Z() / 25.4)
                     if pts and ka == "pipe" and kb == "pipe" and v < SLOPE_V:
                         seats.append((v, oa, ob))         # a sloped (1:40) run butted square to a fitting
                         continue
@@ -352,14 +373,15 @@ def main() -> int:
                                 ports_ok.append((v, oa, ob, fname))
                                 break
                         else:
-                            clashes.append((v, oa, ka, ob, kb))
+                            clashes.append((v, oa, ka, ob, kb, lo, hi))
                         continue
-                    clashes.append((v, oa, ka, ob, kb))
+                    clashes.append((v, oa, ka, ob, kb, lo, hi))
 
         # GAP: across each joint between a placed part and a pipe piece, and between parts stacked by `connects`,
         # the two solids should touch
         by_owner = {b[0]: b for b in bodies}
-        links = [(jn.jid, jn.a, jn.b) for jn in m.joints if getattr(jn, "kind", "") != "tie-in"]
+        joints = {jn.jid: jn for jn in m.joints if getattr(jn, "kind", "") != "tie-in"}
+        links = [(jn.jid, jn.a, jn.b) for jn in joints.values()]
         # a `connects` pair is measured only where a port of one sits on the other (parts stacked on a tap); the rest
         # are envelope-level adjacency for interference.py (a routed line's pieces near the unit it leaves)
         def touching(a, b):
@@ -368,6 +390,11 @@ def main() -> int:
                 return False
             return any(V.dist(p, q) <= PORT_TOL for p, _d in ia.faces.values() for q, _e in ib.faces.values())
         links += [("connects", a, b) for a in sorted(partners) for b in sorted(partners[a]) if a < b and touching(a, b)]
+
+        def distance(a, b):
+            d = BRepExtrema_DistShapeShape(a, b)
+            return d.Value() / 25.4 if d.IsDone() else None
+
         for jid, a, b in links:
             if a not in by_owner or b not in by_owner:
                 continue
@@ -381,10 +408,16 @@ def main() -> int:
             if not sa or not sb:
                 continue
             try:
-                d = BRepExtrema_DistShapeShape(sa, sb)
-                gap = d.Value() / 25.4 if d.IsDone() else None
-            except Exception:  # noqa: BLE001
-                gap = None
+                gap = distance(sa, sb)
+                joint = joints.get(jid)
+                if gap is not None and gap > GAP_TOL and joint is not None and hasattr(cad, "joint_gasket"):
+                    gasket = cad.joint_gasket(joint)
+                    if gasket is not None and gasket_seated(distance(sa, gasket.wrapped), distance(sb, gasket.wrapped)):
+                        gasket_joints.append((jid, a, b, gap))
+                        continue
+            except Exception as e:  # noqa: BLE001
+                failed.append((a, b, f"{jid} distance: {type(e).__name__}"))
+                continue
             if gap is not None and gap > GAP_TOL:
                 gaps.append((gap, jn))
 
@@ -395,8 +428,9 @@ def main() -> int:
             f"{len(open_ports)} open port(s), {len(loose)} part(s) with no ports "
             f"(solids not measured: {no_cad or '--pairs-only'})")
     print(f"solid_clash: {'FAIL' if bad else 'PASS'} - {head}; {time.time() - t0:.0f} s")
-    for v, oa, ka, ob, kb in sorted(clashes, reverse=True):
-        print(f"  CLASH {v:8.3f} in^3  {oa} ({ka})  x  {ob} ({kb})")
+    for v, oa, ka, ob, kb, lo, hi in sorted(clashes, reverse=True):
+        lower, upper = (", ".join(f"{q:.3f}" for q in bounds) for bounds in (lo, hi))
+        print(f"  CLASH {v:8.3f} in^3  {oa} ({ka})  x  {ob} ({kb}); XYZ in ({lower}) to ({upper})")
     for it, name, pt in open_ports:
         print(f"  OPEN  {it.key} ({it.kind}, {MR.comp_id(it) or it.source}) port '{name}' at "
               f"({pt[0]:.1f}, {pt[1]:.1f}, {pt[2]:.1f}) meets nothing")
@@ -404,6 +438,8 @@ def main() -> int:
         print(f"  LOOSE {it.key} ({it.kind}) has no ports: it cannot be connected")
     for gap, jn in sorted(gaps, key=lambda g: -g[0]):
         print(f"  GAP   {gap:.3f} in  {jn.jid}  {jn.a} / {jn.b}")
+    for jid, a, b, gap in gasket_joints:
+        print(f"  GASKET (information) {gap:.3f} in bare-face separation at {jid}  {a} / {b}; gasket seats on both parts")
     if reference:
         print(f"  {reference} reference face(s) not treated as connections (names with: {', '.join(REFERENCE_FACES)})")
     for it, name, _pt, why in open_ok:
