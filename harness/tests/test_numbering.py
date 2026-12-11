@@ -11,12 +11,17 @@ from unittest.mock import patch
 
 from harness.checks import numbering as n
 
+HAS_PUB = False
 if n.rp.HAS_PROJECT:
     sys.path.insert(0, str(n.rp.SKID_MODEL))
-    from skidlib import published_numbers as pub
-needs_project = unittest.skipUnless(n.rp.HAS_PROJECT, "no project yet (the model and skidlib live in the project)")
+    try:
+        from skidlib import published_numbers as pub
+        HAS_PUB = True
+    except ImportError:   # a project whose model has no published numbers yet (Hot-Water-Set, 2026-12-11)
+        pass
+needs_project = unittest.skipUnless(HAS_PUB, "no project model with skidlib/published_numbers.py")
 # builds are gitignored: the build these tests read exists only on a machine that made it, never in CI
-HAS_BUILD = n.rp.HAS_PROJECT and (n.rp.build("revE-fast-005") / "manifest.json").is_file()
+HAS_BUILD = HAS_PUB and (n.rp.build("revE-fast-005") / "manifest.json").is_file()
 needs_build = unittest.skipUnless(HAS_BUILD, "build revE-fast-005 not on this machine (builds are gitignored)")
 
 

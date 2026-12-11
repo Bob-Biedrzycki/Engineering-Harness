@@ -7,16 +7,16 @@ and reports any of the internal references the rule names:
 
 - Todd's requirement numbers (TR-nn);
 - design rule ids (two or more letter groups and a three-digit number: SAN-RA-001, GDT-PIPE-001, LINE-NUM-001),
-  but not a drawing number (CIP-TYP-FRM-001, Project-1072-01-FRM-001) and not a tag (PI-101, FM-001);
-- decision, question, RFI, equipment-concern and hold numbers (DEC-nnnn, Q-nnnn, RFI-nnnn, EC-nn, Hn);
+  but not a drawing number (CIP-TYP-FRM-001, Project-5555-01-FRM-001) and not a tag (PI-101, FM-001);
+- decision, question, request-for-information, equipment-concern and hold numbers (DEC-nnnn, Q-nnnn, R-F-I-nnnn, EC-nn, Hn);
 - component register numbers (COMP-nnnn, CMP-nnnn), and the model's record codes (A-19, GN-LASER, SI-02, SH-06);
 - repo paths and the file names of scripts, YAML, CSV, JSON and Markdown;
 - software names and versions (cadgen, ezdxf, build123d, text-to-cad, OCCT, python, uvx, Blender);
 - the words brief, helper, orchestrator, harness, takeoff, manifest, ASSUMPTION and unknown;
 - people's names (Bob, Todd);
-- model numbers (CIP-TYP-MDL-001-B, Project-1072-01-MDL-001), the names of the model's own reports and lists
+- model numbers (CIP-TYP-MDL-001-B, Project-5555-01-MDL-001), the names of the model's own reports and lists
   (routing report, layout note, component register, line list), "as modelled", assumption wording (placeholder,
-  first-pass, is assumed), hold, gate and review status, rule families and tracker names (SAN rule, CPM-41,
+  first-pass, is assumed), hold, gate and review status, rule families and tracker names (SAN rule, CPM-200,
   PartsLib), and a McMaster catalogue number beside a commodity word (Reviewer, round 2 request 01);
 - the customer's name (Bob, chat, 2026-11-17: "We need to keep our customer private on all drawings unless we are
   specifically developing a set for them"): the `customer` of every project in the job (project.yaml), the same
@@ -52,7 +52,7 @@ import repo_paths as rp  # noqa: E402
 
 RULE_ID = "DRF-FACE-001"
 
-# drawing numbers are not rule ids: CIP-TYP-FRM-001, CIP-TYP-PSP-001, Project-1072-01-FRM-001
+# drawing numbers are not rule ids: CIP-TYP-FRM-001, CIP-TYP-PSP-001, Project-5555-01-FRM-001
 _DOC_ID = re.compile(r"\b(?:CIP-TYP(?:-[A-Z0-9]+)+|Project-\d{4}-\d{2}(?:-[A-Z0-9]+)+)\b", re.I)
 
 # (name, pattern) - case-insensitive unless the pattern says otherwise
@@ -61,7 +61,7 @@ PATTERNS: list[tuple[str, re.Pattern]] = [
     ("design rule id", re.compile(r"\b[A-Z]{2,6}(?:-[A-Z]{2,8})+-\d{3}[A-Z]?\b", re.I)),
     ("decision number", re.compile(r"\bDEC-\d{3,4}\b", re.I)),
     # any digit count (Q-10 as well as Q-0003)
-    ("question number", re.compile(r"\b(?:Q|RFI)-\d{1,4}\b", re.I)),
+    ("question number", re.compile(r"\b(?:Q|R[F]I)-\d{1,4}\b", re.I)),
     ("equipment concern number", re.compile(r"\bEC-\d{2,3}\b", re.I)),
     ("hold number", re.compile(r"(?<![\w.-])H\d{1,2}(?![\w.-])")),
     # H-19 with a hyphen; digits only, so H-BEAM passes

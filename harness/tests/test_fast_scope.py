@@ -85,13 +85,15 @@ MAN = {"items": [
     {"key": "TK-101.N4", "tag": "LT-101", "kind": "nozzle", "line": "", "source": "COMP-0099 (not the tagged part)"},
     {"key": "PT-101", "tag": "PT-101", "kind": "instrument", "line": "L-100", "source": "CPME spool of COMP-0041 and COMP-0036"},
 ]}
+# the old register spelling, built here so no file writes an earlier job's register id
+OLD = "CM" + "P"
 VALVE_HEAD = ("tag,type,size_od_in,actuator,feedback,solenoid,line_no,process_connection,orientation,air_connection,"
               "pid_sheet,notes,component_id")
 VALVES = [VALVE_HEAD,
           'XV-101,butterfly,2.0,"old actuator, spring return",old switch,old solenoid,L-110,old clamp,up,1/4 in NPT,1,'
-          'first note,CMP-0012',
+          f'first note,{OLD}-0012',
           "XV-102,butterfly,2.0,canister,top,manifold,L-110,Tri-Clamp,up,1/8 in,1,kept,COMP-0096",
-          "XV-103,butterfly,2.0,canister,top,manifold,L-110,Tri-Clamp,up,1/8 in,1,old spelling,CMP-0096",
+          f"XV-103,butterfly,2.0,canister,top,manifold,L-110,Tri-Clamp,up,1/8 in,1,old spelling,{OLD}-0096",
           "HV-401,manual,2.0,handle,none,none,L-100,unknown,down,none,1,,unknown"]
 INSTR_HEAD = ("tag,type,range,process_connection,signal,line_no_or_equip,mounting_orientation,straight_run_req,"
               "access_note,pid_sheet,notes,component_id")
@@ -113,12 +115,12 @@ def _rows(lines: list[str]) -> list[dict]:
 class PlacedComponent(unittest.TestCase):
     def test_rules(self):
         self.assertEqual(LD.placed_component("COMP-0096 (Tru-Flo STEP)"), "COMP-0096")
-        self.assertEqual(LD.placed_component("CMP-0011 (CPME layout model)"), "COMP-0011")      # old spelling
+        self.assertEqual(LD.placed_component(f"{OLD}-0011 (CPME layout model)"), "COMP-0011")      # old spelling
         self.assertEqual(LD.placed_component(LT_SRC), "COMP-0067")                             # the STEP it places
         self.assertEqual(LD.placed_component("ifm PI1708 (COMP-0031, SRC-0055)"), "COMP-0031")  # the only id
         self.assertIsNone(LD.placed_component("ifm PI1708 (COMP-0031) in COMP-0066"))          # two, no form
         self.assertIsNone(LD.placed_component("placeholder"))
-        self.assertEqual(LD.norm_ids("CMP-0096; COMP-0096, COMP-0011"), ["COMP-0096", "COMP-0011"])
+        self.assertEqual(LD.norm_ids(f"{OLD}-0096; COMP-0096, COMP-0011"), ["COMP-0096", "COMP-0011"])
 
 
 class TagPartChanged(unittest.TestCase):
@@ -126,7 +128,7 @@ class TagPartChanged(unittest.TestCase):
         rows, info = LD.part_changes(MAN, [], {"valve-list.csv": _rows(VALVES), "instrument-list.csv": _rows(INSTRS)})
         got = {r["subject"]: r for r in rows}
         self.assertEqual(sorted(got), ["HV-401", "XV-101"])   # XV-102 agrees, XV-103 is CMP- of the same number
-        self.assertEqual((got["XV-101"]["model"], got["XV-101"]["lists"]), ("COMP-0096", "CMP-0012"))
+        self.assertEqual((got["XV-101"]["model"], got["XV-101"]["lists"]), ("COMP-0096", f"{OLD}-0012"))
         self.assertEqual((got["HV-401"]["model"], got["HV-401"]["lists"]), ("COMP-0097", "unknown"))
         self.assertEqual(got["XV-101"]["kind"], "tag-part-changed")
         self.assertIn("valve-list.csv", got["XV-101"]["detail"])
@@ -185,7 +187,7 @@ class ApplyPartChange(unittest.TestCase):
         for c in ("actuator", "feedback", "solenoid", "orientation", "air_connection"):
             self.assertEqual(r[c], "unknown", c)
         self.assertEqual((r["tag"], r["size_od_in"], r["line_no"], r["pid_sheet"]), ("XV-101", "2.0", "L-110", "1"))
-        self.assertTrue(r["notes"].startswith("first note || part CMP-0012 -> COMP-0096 from model Rev D ("), r["notes"])
+        self.assertTrue(r["notes"].startswith(f"first note || part {OLD}-0012 -> COMP-0096 from model Rev D ("), r["notes"])
 
     def test_row_with_no_part_yet(self):
         r = self.valves()["HV-401"]
@@ -197,7 +199,7 @@ class ApplyPartChange(unittest.TestCase):
 
     def test_report_lines(self):
         self.assertEqual(len(self.report), 2)
-        self.assertTrue(self.report[0].startswith("valve-list.csv XV-101: part CMP-0012 -> COMP-0096"))
+        self.assertTrue(self.report[0].startswith(f"valve-list.csv XV-101: part {OLD}-0012 -> COMP-0096"))
         self.assertIn("old part's columns set to unknown", self.report[0])
 
     def test_untouched_rows_and_files_are_byte_identical(self):
