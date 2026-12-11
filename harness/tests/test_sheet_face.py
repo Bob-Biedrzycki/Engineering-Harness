@@ -29,8 +29,8 @@ class CheckTextTests(unittest.TestCase):
         self.bad("PIECES ARE SPLIT AT EVERY WELD (TR-24).", "requirement")
         self.bad("ARE X.XXX (TOLERANCE BLOCK; BRIEF RULE 15).", "internal word")
         self.bad("GASKETS: EPDM PEROXIDE-CURED; UNKNOWN (UTILITY, SAN-UTIL-001).", "unknown")
-        self.bad("THE DEC-0009 UNITS-DIGIT NUMBERS IS OPEN QUESTION Q-0003", "decision")
-        self.bad("THE DEC-0009 UNITS-DIGIT NUMBERS IS OPEN QUESTION Q-0003", "question")
+        self.bad("THE DEC-0050 UNITS-DIGIT NUMBERS IS OPEN QUESTION Q-0003", "decision")
+        self.bad("THE DEC-0050 UNITS-DIGIT NUMBERS IS OPEN QUESTION Q-0003", "question")
         self.bad("ASSUMPTION: DATUM A IS THE PLANE OF THE FOOT POST BOTTOM ENDS", "ASSUMPTION")
         self.bad("WHICH ARE NOT ONE PLANE ON THIS FRAME. FOR BOB'S REVIEW.", "name")
         self.bad("butt weld, tube to fitting (WPS per SAN-WELD-001 / ASME IX)", "design rule id")
@@ -43,10 +43,10 @@ class CheckTextTests(unittest.TestCase):
 
     def test_register_and_holds(self):
         self.bad("SOURCE: COMP-0062 E+H PROMAG", "component register")
-        self.bad("CMP-0014 HANGER", "component register")
+        self.bad("cmp-0014 HANGER", "component register")
         self.bad("CUSTOMER SPEC (H5)", "hold")
         self.bad("SEE EC-03", "equipment concern")
-        self.bad("RFI-0149", "question")
+        self.bad("R" "FI-0149", "question")
 
     def test_model_record_codes(self):
         self.bad("FIRST-PASS SECTION (A-19, A-45)", "internal record")
@@ -57,7 +57,7 @@ class CheckTextTests(unittest.TestCase):
 
     def test_reviewer_request_01(self):
         self.bad("DRAWN FROM CIP-TYP-MDL-001-B REV A", "model number")
-        self.bad("model Project-1072-01-MDL-001 Rev B", "model number")
+        self.bad("model Project-5555-01-MDL-001 Rev B", "model number")
         self.bad("(A-127)", "internal record")
         self.bad("McMaster 4322K153 304 SS clamp / McMaster 1100N15 EPDM gasket", "commodity maker")
         self.good("HX-101 SHELL AND TUBE HEAT EXCHANGER McMaster-Carr 35185K48")   # specified equipment keeps its maker
@@ -70,7 +70,7 @@ class CheckTextTests(unittest.TestCase):
         for s in ("HOLD (NOT RECEIVED)", "UNTIL GATE 3 IS APPROVED", "FOR ENGINEER'S REVIEW", "REV 1, FOR REVIEW",
                   "CARRIED FROM AN EARLIER JOB"):
             self.bad(s, "hold, gate")
-        for s in ("AIR CARRIES NO SAN RULE", "CPM-41", "PARTSLIB"):
+        for s in ("AIR CARRIES NO SAN RULE", "CPM-200", "PARTSLIB"):
             self.bad(s, "rule family")
         self.good("THE MEMBER TABLE IS THE CUT LIST")
         self.good("WELD AND HOLD FOR INSPECTION")
@@ -136,8 +136,8 @@ class CheckTextTests(unittest.TestCase):
             self.good(s)
 
     def test_drawing_numbers_pass(self):
-        for s in ("SEE CIP-TYP-DET-001 DETAIL D3.", "CIP-TYP-FRM-001", "Project-1072-01-FRM-001",
-                  "CIP-TYP-PSP-001", "SET ON THE SKID PER Project-1072-01-ISO-001."):
+        for s in ("SEE CIP-TYP-DET-001 DETAIL D3.", "CIP-TYP-FRM-001", "Project-5555-01-FRM-001",
+                  "CIP-TYP-PSP-001", "SET ON THE SKID PER Project-5555-01-ISO-001."):
             self.good(s)
 
     def test_tbd_passes(self):
@@ -149,12 +149,12 @@ class CheckTextTests(unittest.TestCase):
                   "CIP-TYP-SPL-001-revA-fast-001/CIP-TYP-SPL-001-revA-fast-001.dxf")
         self.good("job/Typical-CIP-TYP/03_Working_Design/CAD/06_Drawings/Piping_Spools/revC/CIP-TYP-SPL-001/"
                   "CIP-TYP-SPL-001-revA-fast-001/CIP-TYP-SPL-001-revA-fast-001.dxf")
-        self.good("job/Project-1072-01-CIP-001/06_Issued_Revisions/Drawings/Project-1072-01-SPL-001/"
-                  "Project-1072-01-SPL-001-revA/Project-1072-01-SPL-001-revA.dwg")
+        self.good("job/Project-5555-01-CIP-001/06_Issued_Revisions/Drawings/Project-5555-01-SPL-001/"
+                  "Project-5555-01-SPL-001-revA/Project-5555-01-SPL-001-revA.dwg")
         # the file name only (toolkit FOOTER_FORM = "name")
         self.good("CIP-TYP-FRM-001-revA-fast-009.dxf")
-        self.good("Project-1072-01-PSP-001-first-fast-007.dxf")
-        self.good("Project-1072-01-SPL-001-revA.dwg")
+        self.good("Project-5555-01-PSP-001-first-fast-007.dxf")
+        self.good("Project-5555-01-SPL-001-revA.dwg")
         self.bad("spool_drawing.py", "repo file name")
         # but not a script path dressed as a footer
         self.bad("job/Typical-CIP-TYP/03_Working_Design/CAD/06_Drawings/Generators/piping/spool_drawing.py",
